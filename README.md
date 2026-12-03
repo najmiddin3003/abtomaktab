@@ -69,13 +69,18 @@ B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'qu
 
 ## Skrinshotlar
 
-Simulyatordagi o'quv avtomobili (protsedural model, real brend nusxasi emas):
+Simulyatorda uchta o'quv sedani bor. Ular O'zbekiston avtomaktablarida keng tarqalgan B/C-sinf sedanlarga o'lchamlari bo'yicha yaqin, lekin hech qaysi real avtomobil yoki brendning nusxasi emas: nomi, logotipi va kuzov shakli original. Kuzov kod bilan, `src/features/simulator/vehicles.ts` dagi profil nuqtalaridan quriladi.
 
-| Erkin kamera | Haydovchi o'rni | Yuqoridan |
-|---|---|---|
-| ![Erkin kamera](docs/screenshots/8-free-side.jpg) | ![Haydovchi o'rni](docs/screenshots/1-first.jpg) | ![Yuqoridan](docs/screenshots/3-top.jpg) |
+| | Ixcham sedan | Klassik sedan | Zamonaviy sedan |
+|---|---|---|---|
+| Yon tomondan | ![Ixcham sedan](docs/screenshots/vehicle-compact-side.jpg) | ![Klassik sedan](docs/screenshots/vehicle-classic-side.jpg) | ![Zamonaviy sedan](docs/screenshots/vehicle-modern-side.jpg) |
+| Orqadan | ![Ixcham sedan orqadan](docs/screenshots/vehicle-compact-rear.jpg) | ![Klassik sedan orqadan](docs/screenshots/vehicle-classic-rear.jpg) | ![Zamonaviy sedan orqadan](docs/screenshots/vehicle-modern-rear.jpg) |
+| Uzunlik / baza | 4,31 m / 2,48 m | 4,48 m / 2,62 m | 4,47 m / 2,60 m |
+| Massa | 1150 kg | 1190 kg | 1130 kg |
 
-Boshqa kameralar: `docs/screenshots/`.
+Haydovchi o'rnidan ko'rinish: ![Haydovchi o'rni](docs/screenshots/driver-view.jpg)
+
+Avtomobil brifing ekranida tanlanadi. Tanlov sessiya bilan birga serverda saqlanadi. Server natijani tekshirganda (masalan, FINISH maydonida to'xtashni) shu avtomobilning o'lchamlaridan foydalanadi. Natija sahifasi va PDF'da ham avtomobil nomi ko'rsatiladi.
 
 ## Texnologiyalar
 

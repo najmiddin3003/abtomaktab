@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getVehicleSpec } from "@/features/simulator/vehicles";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Download, RotateCcw, ShieldCheck, XCircle } from "lucide-react";
@@ -38,7 +39,7 @@ export default async function PracticalResultPage({ params }: { params: Promise<
       <PageHeader
         eyebrow={`Amaliy natija · № ${shortId(v.id)}`}
         title={title}
-        description={`${formatDate(v.startedAt)} · ${v.track.name} (v${v.track.version}) · ${v.transmission === "AT" ? "avtomat" : "mexanik"} uzatma`}
+        description={`${formatDate(v.startedAt)} · ${v.track.name} (v${v.track.version}) · ${getVehicleSpec(v.vehicle).name}, ${v.transmission === "AT" ? "avtomat" : "mexanik"} uzatma`}
         actions={
           <>
             {v.resultId && (

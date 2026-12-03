@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getVehicleSpec } from "@/features/simulator/vehicles";
 import { route, rateLimit, type RouteCtx } from "@/lib/api";
 import { requireUser } from "@/lib/auth/session";
 import { Errors } from "@/lib/errors";
@@ -38,7 +39,7 @@ export const GET = route<RouteCtx<{ id: string }>>(async (req, ctx) => {
   } else if (r.kind === "PRACTICAL" && r.practicalSessionId) {
     const s = await prisma.practicalSession.findUnique({ where: { id: r.practicalSessionId }, include: { exercises: { orderBy: { order: "asc" } }, events: { orderBy: { tMs: "asc" }, include: { rule: { select: { titleUz: true } } } }, track: { select: { name: true } } } });
     base.heading = s?.mode === "FULL" ? "To'liq imtihon: amaliy qism (3D)" : "Amaliy imtihon (3D virtual avtodrom)";
-    base.subtitle = `${s?.track.name ?? ""} - ${s?.transmission === "MT" ? "mexanik" : "avtomat"} uzatmalar qutisi`;
+    base.subtitle = `${s?.track.name ?? ""} - ${getVehicleSpec(s?.vehicle).name}, ${s?.transmission === "MT" ? "mexanik" : "avtomat"} uzatmalar qutisi`;
     base.meta.push(["Jarima ballari", String(r.penaltyPoints ?? 0)], ["Xatosiz mashqlar", `${Math.round(r.scorePercent)}%`]);
     base.sections.push({ title: "Mashqlar", rows: (s?.exercises ?? []).map((e) => [`${e.order}. ${EXERCISE_TITLES[e.code as ExerciseCode] ?? e.code}`, `${ST[e.status] ?? e.status}${e.penalty ? `, ${e.penalty} ball` : ""}`] as [string, string]) });
     base.sections.push({ title: "Qayd etilgan xatolar", lines: s?.events.length ? s.events.map((e) => ({ text: `${formatMs(e.tMs)} - ${e.rule.titleUz}${e.message ? ` (${e.message})` : ""}: +${e.points}`, tone: "bad" as const })) : [{ text: "Xatolar qayd etilmagan.", tone: "ok" as const }] });

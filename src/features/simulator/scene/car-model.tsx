@@ -76,7 +76,7 @@ export function carLayout(spec: VehicleSpec): CarLayout {
   const dz = cz - 1.0;
   const dy = cy - 0.95;
   const eye = new THREE.Vector3(0.37, 1.18 + dy, -0.2 + dz);
-  const rearY = eye.y + 0.11;
+  const rearY = eye.y + 0.13;
   const half = spec.width / 2;
   const l: CarLayout = {
     dz,
@@ -403,8 +403,9 @@ export function CarModel({ carRef, spec, quality, interior = true, mirrorsActive
       glass: new THREE.MeshPhysicalMaterial({ color: "#0d1820", metalness: 0.2, roughness: 0.04, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
       trim: new THREE.MeshStandardMaterial({ color: "#16181c", roughness: 0.7 }),
       seam: new THREE.MeshStandardMaterial({ color: "#0b0c0e", roughness: 0.9 }),
-      interior: new THREE.MeshStandardMaterial({ color: "#3a3e46", roughness: 0.85 }),
-      seat: new THREE.MeshStandardMaterial({ color: "#4a4f58", roughness: 0.95 }),
+      interior: new THREE.MeshStandardMaterial({ color: "#454a53", roughness: 0.85 }),
+      seat: new THREE.MeshStandardMaterial({ color: "#5b616b", roughness: 0.95 }),
+      headliner: new THREE.MeshStandardMaterial({ color: "#b8bdc4", roughness: 0.95 }),
       chrome: new THREE.MeshStandardMaterial({ color: "#c7ccd3", metalness: 0.9, roughness: 0.2 }),
       head: new THREE.MeshStandardMaterial({ color: "#f8fafc", emissive: "#fff6dc", emissiveIntensity: 0, toneMapped: false }),
       headHousing: new THREE.MeshStandardMaterial({ color: "#1f2328", metalness: 0.4, roughness: 0.3 }),
@@ -575,28 +576,28 @@ export function CarModel({ carRef, spec, quality, interior = true, mirrorsActive
 
         {/* Old chiroqlar (korpus + nur manbai), burilish ko'rsatkichlari */}
         {[1, -1].map((sx) => (
-          <group key={`hl${sx}`} position={[sx * b.headlight.x, b.headlight.y, hlZ - 0.05]} rotation-x={b.headlight.tilt}>
+          <group key={`hl${sx}`} position={[sx * b.headlight.x, b.headlight.y, hlZ - 0.01]} rotation-x={b.headlight.tilt}>
             <mesh material={mats.headHousing}>
               <boxGeometry args={[b.headlight.w, b.headlight.h, 0.12]} />
             </mesh>
-            <mesh position={[sx * -0.04, 0, 0.055]} material={mats.head}>
-              <boxGeometry args={[b.headlight.w * 0.55, b.headlight.h * 0.62, 0.02]} />
+            <mesh position={[sx * -0.04, 0, 0.062]} material={mats.head}>
+              <boxGeometry args={[b.headlight.w * 0.55, b.headlight.h * 0.62, 0.01]} />
             </mesh>
-            <mesh position={[sx * (b.headlight.w / 2 - 0.04), 0, 0.05]} material={sx > 0 ? mats.signalL : mats.signalR}>
+            <mesh position={[sx * (b.headlight.w / 2 - 0.045), 0, 0.058]} material={sx > 0 ? mats.signalL : mats.signalR}>
               <boxGeometry args={[0.07, b.headlight.h * 0.6, 0.03]} />
             </mesh>
           </group>
         ))}
         {/* Panjara */}
-        <mesh position={[0, b.grille.y, noseZAt(b, b.grille.y) - 0.02]} material={mats.trim}>
+        <mesh position={[0, b.grille.y, noseZAt(b, b.grille.y) + 0.01]} material={mats.trim}>
           <boxGeometry args={[b.grille.w, b.grille.h, 0.06]} />
         </mesh>
-        <mesh position={[0, b.grille.y + b.grille.h / 2 - 0.015, noseZAt(b, b.grille.y) + 0.012]} material={mats.chrome}>
+        <mesh position={[0, b.grille.y + b.grille.h / 2 - 0.015, noseZAt(b, b.grille.y) + 0.045]} material={mats.chrome}>
           <boxGeometry args={[b.grille.w * 0.9, 0.012, 0.01]} />
         </mesh>
         {/* Orqa chiroqlar */}
         {[1, -1].map((sx) => (
-          <group key={`tl${sx}`} position={[sx * b.taillight.x, b.taillight.y, tlZ + 0.03]}>
+          <group key={`tl${sx}`} position={[sx * b.taillight.x, b.taillight.y, tlZ - 0.005]}>
             <mesh material={mats.tail}>
               <boxGeometry args={[b.taillight.w, b.taillight.h, 0.08]} />
             </mesh>
@@ -605,25 +606,25 @@ export function CarModel({ carRef, spec, quality, interior = true, mirrorsActive
             </mesh>
           </group>
         ))}
-        <mesh position={[0, b.taillight.y - 0.02, tailZAt(b, b.taillight.y - 0.02) + 0.02]} material={mats.reverse}>
+        <mesh position={[0, b.taillight.y - 0.02, tailZAt(b, b.taillight.y - 0.02) - 0.01]} material={mats.reverse}>
           <boxGeometry args={[0.16, 0.05, 0.06]} />
         </mesh>
         {/* Bamper qoplamalari va raqam o'rni */}
         {b.lowerTrim && (
           <>
-            <mesh position={[0, b.noseLow[1] + 0.03, b.noseLow[0] - 0.03]} material={mats.trim}>
+            <mesh position={[0, b.noseLow[1] + 0.03, b.noseLow[0] - 0.005]} material={mats.trim}>
               <boxGeometry args={[spec.width - 0.3, 0.08, 0.08]} />
             </mesh>
-            <mesh position={[0, b.tailLow[1] + 0.03, b.tailLow[0] + 0.03]} material={mats.trim}>
+            <mesh position={[0, b.tailLow[1] + 0.03, b.tailLow[0] + 0.005]} material={mats.trim}>
               <boxGeometry args={[spec.width - 0.3, 0.08, 0.08]} />
             </mesh>
           </>
         )}
-        <mesh position={[0, (b.noseLow[1] + b.noseTop[1]) / 2 - 0.03, b.noseTop[0] + 0.012]}>
+        <mesh position={[0, (b.noseLow[1] + b.noseTop[1]) / 2 - 0.03, b.noseTop[0] + 0.035]}>
           <boxGeometry args={[0.52, 0.11, 0.01]} />
           <meshStandardMaterial color="#f8fafc" />
         </mesh>
-        <mesh position={[0, b.tailLow[1] + 0.17, b.tailLow[0] - 0.008]}>
+        <mesh position={[0, b.tailLow[1] + 0.17, b.tailLow[0] - 0.035]}>
           <boxGeometry args={[0.52, 0.11, 0.01]} />
           <meshStandardMaterial color="#f8fafc" />
         </mesh>
@@ -678,6 +679,10 @@ export function CarModel({ carRef, spec, quality, interior = true, mirrorsActive
 
         {interior && (
           <group>
+            {/* Shift qoplamasi */}
+            <mesh position={[0, Math.min(b.roofFront[1], b.roofRear[1]) - 0.045, (b.roofFront[0] + b.roofRear[0]) / 2]} material={mats.headliner}>
+              <boxGeometry args={[L.cabinWidth - 0.06, 0.01, b.roofFront[0] - b.roofRear[0] - 0.06]} />
+            </mesh>
             {/* Orqa o'rindiq — orqa oyna chizig'idan hisoblanadi */}
             <mesh position={[0, 0.62, rearBenchZ]} material={mats.seat}>
               <boxGeometry args={[spec.width - 0.34, 0.14, 0.44]} />
@@ -773,11 +778,11 @@ export function CarModel({ carRef, spec, quality, interior = true, mirrorsActive
                 <mesh position={[0, 0.55, 0]} material={mats.seat}>
                   <boxGeometry args={[0.5, 0.12, 0.52]} />
                 </mesh>
-                <mesh position={[0, 0.92, -0.25]} rotation-x={-0.18} material={mats.seat}>
-                  <boxGeometry args={[0.48, 0.66, 0.1]} />
+                <mesh position={[0, 0.88, -0.25]} rotation-x={-0.18} material={mats.seat}>
+                  <boxGeometry args={[0.48, 0.58, 0.1]} />
                 </mesh>
-                <mesh position={[0, 1.33, -0.32]} material={mats.seat}>
-                  <boxGeometry args={[0.26, 0.18, 0.1]} />
+                <mesh position={[0, 1.23, -0.3]} material={mats.seat}>
+                  <boxGeometry args={[0.24, 0.15, 0.09]} />
                 </mesh>
               </group>
             ))}
