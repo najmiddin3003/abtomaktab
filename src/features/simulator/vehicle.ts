@@ -1,35 +1,13 @@
 /**
- * O'quv maqsadidagi soddalashtirilgan avtomobil modeli (yengil sedan, ~1200 kg).
+ * O'quv maqsadidagi soddalashtirilgan avtomobil modeli (yengil sedan; parametrlari — vehicles.ts).
  * Kinematik "velosiped" modeli + bo'ylama kuchlar: dvigatel momenti, uzatmalar, tormoz,
  * qo'l tormozi, dumalash va havo qarshiligi, qiyalik. Haqiqiy avtomobil fizikasining
  * aniq nusxasi EMAS — ta'lim simulyatori uchun yetarli darajada ishonarli xatti-harakat.
  */
 import { fwd, type Frame, wrapAngle } from "./math";
+import { getVehicleSpec, type VehicleSpec } from "./vehicles";
 
-export const CAR = {
-  mass: 1200,
-  wheelbase: 2.62,
-  length: 4.45,
-  width: 1.74,
-  /** Orqa o'qdan avtomobil markazigacha */
-  rearToCenter: 1.31,
-  maxSteer: 0.6,
-  steerRate: 1.6,
-  wheelRadius: 0.31,
-  finalDrive: 4.1,
-  gearsMT: [3.55, 2.05, 1.3, 0.95, 0.76],
-  reverseRatio: 3.3,
-  /** AT: uzatmalarni avtomatik almashtirish tezliklari (km/soat) */
-  atShiftUp: [18, 34, 52, 72, 95],
-  idleRpm: 800,
-  maxRpm: 6200,
-  stallRpm: 450,
-  brakeDecel: 8.5,
-  handbrakeDecel: 4.0,
-  rollingCoef: 0.015,
-  dragArea: 0.33 * 2.1,
-  g: 9.81,
-};
+export { getVehicleSpec, VEHICLES, type VehicleId, type VehicleSpec } from "./vehicles";
 
 export type Transmission = "AT" | "MT";
 /** AT: P R N D; MT: R N 1..5 */
@@ -43,6 +21,8 @@ export interface Controls {
 }
 
 export interface VehicleState extends Frame {
+  /** Avtomobil parametrlari (o'lcham, massa, uzatmalar) */
+  spec: VehicleSpec;
   /** Bo'ylama tezlik (m/s): + oldinga, − orqaga */
   v: number;
   /** G'ildiraklarning haqiqiy burilish burchagi (rad), + chapga */
@@ -64,9 +44,10 @@ export interface VehicleState extends Frame {
   pitch: number;
 }
 
-export function createVehicle(spawn: Frame, transmission: Transmission): VehicleState {
+export function createVehicle(spawn: Frame, transmission: Transmission, spec: VehicleSpec = getVehicleSpec(null)): VehicleState {
   return {
     ...spawn,
+    spec,
     v: 0,
     steer: 0,
     rpm: 0,
@@ -84,17 +65,18 @@ export function createVehicle(spawn: Frame, transmission: Transmission): Vehicle
 }
 
 /** Dvigatelning tashqi tavsifi: aylanishlar soniga bog'liq moment (N·m) */
-export function engineTorque(rpm: number): number {
-  if (rpm < 600) return 60;
-  if (rpm < 3800) return 95 + (rpm - 600) * (140 - 95) / 3200;
-  if (rpm < 6200) return 140 - (rpm - 3800) * (40 / 2400);
+export function engineTorque(rpm: number, scale = 1): number {
+  if (rpm < 600) return 60 * scale;
+  if (rpm < 3800) return (95 + (rpm - 600) * (140 - 95) / 3200) * scale;
+  if (rpm < 6200) return (140 - (rpm - 3800) * (40 / 2400)) * scale;
   return 0;
 }
 
 function gearRatio(s: VehicleState): number {
+  const CAR = s.spec;
   if (s.gear === "R") return -CAR.reverseRatio;
   if (s.gear === "P" || s.gear === "N") return 0;
-  if (s.gear === "D") return [3.6, 2.2, 1.45, 1.05, 0.83, 0.68][s.atGear - 1];
+  if (s.gear === "D") return CAR.gearsAT[s.atGear - 1];
   return CAR.gearsMT[(s.gear as number) - 1];
 }
 
@@ -104,6 +86,8 @@ function gearRatio(s: VehicleState): number {
  * @param surfaceMu — yo'l qoplamasi ilashish koeffitsienti (quruq asfalt ≈ 1)
  */
 export function stepVehicle(s: VehicleState, c: Controls, dt: number, grade = 0, surfaceMu = 1): VehicleState {
+  const CAR = s.spec;
+  const torqueAt = (rpm: number) => engineTorque(rpm, CAR.torqueScale);
   const n: VehicleState = { ...s, stalledNow: false };
   // Rul: haqiqiy g'ildirak burchagi cheklangan tezlikda maqsadga intiladi; tezlik oshgani sari burish kamayadi
   const speedFactor = 1 / (1 + Math.abs(s.v) / 18);
@@ -125,7 +109,7 @@ export function stepVehicle(s: VehicleState, c: Controls, dt: number, grade = 0,
         n.rpm = Math.max(CAR.idleRpm + c.throttle * 2200 * (1 - Math.min(1, Math.abs(s.v) / 6)), coupled);
         n.rpm = Math.min(CAR.maxRpm, n.rpm);
         const creep = c.brake > 0.05 ? 0 : 1;
-        const torque = engineTorque(n.rpm) * (0.12 * creep + 0.88 * c.throttle);
+        const torque = torqueAt(n.rpm) * (0.12 * creep + 0.88 * c.throttle);
         driveForce = (torque * overall * 0.9) / CAR.wheelRadius;
         // Sudralish tezligini cheklash (~6 km/soat) — gazsiz
         if (c.throttle < 0.05 && Math.abs(s.v) > 1.7) driveForce *= 0.15;
@@ -151,7 +135,7 @@ export function stepVehicle(s: VehicleState, c: Controls, dt: number, grade = 0,
         n.rpm = freeRpm * (1 - engaged) + Math.max(coupledRpm, engaged > 0.95 ? 0 : CAR.idleRpm * 0.6) * engaged;
         // Salt yurish rostlagichi: past aylanishlarda moment qo'shadi
         const idleAssist = n.rpm < CAR.idleRpm ? 25 * (1 - n.rpm / CAR.idleRpm) : 0;
-        const torque = (engineTorque(Math.max(n.rpm, 600)) * c.throttle + idleAssist) * engaged;
+        const torque = (torqueAt(Math.max(n.rpm, 600)) * c.throttle + idleAssist) * engaged;
         driveForce = (torque * overall * 0.9) / CAR.wheelRadius;
         if (engaged > 0.9 && coupledRpm < CAR.stallRpm && c.throttle < 0.35 && s.gear !== "N") {
           // Dvigatel o'chib qoldi

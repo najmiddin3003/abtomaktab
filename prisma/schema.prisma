@@ -421,6 +421,8 @@ model PracticalSession {
   status       PracticalStatus     @default(IN_PROGRESS)
   exerciseCode String?             @map("exercise_code")
   transmission String              @default("AT")
+  /// O'quv avtomobili turi (vehicles.ts: compact | classic | modern); eski yozuvlarda bo'sh — classic
+  vehicle      String?
   startedAt    DateTime            @default(now()) @map("started_at")
   finishedAt   DateTime?           @map("finished_at")
   durationMs   Int?                @map("duration_ms")

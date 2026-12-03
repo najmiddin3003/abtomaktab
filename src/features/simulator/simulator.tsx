@@ -19,6 +19,7 @@ import { buildTrack, exerciseList, type BuiltTrack } from "./track/builder";
 import { EXERCISE_TITLES } from "./track/types";
 import { createCarVisual, type CarVisual } from "./scene/car-model";
 import { SimScene, type HeadLook } from "./scene/sim-scene";
+import { DEFAULT_VEHICLE, getVehicleSpec, isVehicleId, VEHICLE_IDS, VEHICLES, type VehicleId } from "./vehicles";
 import { CameraBadge, Cluster, ExercisePanel, Feed, FpsBadge, Minimap, SpeedLimitBadge, StopOverlay, type FeedItem } from "./ui/hud";
 import { TouchControls } from "./ui/touch-controls";
 
@@ -153,12 +154,13 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
     }
     audioRef.current.setVolume(settings.volume / 100, settings.muted, settings.voice);
     try {
-      const s = await api<PracticalSessionStart>("/api/practical/sessions", { method: "POST", json: { mode, exerciseCode, transmission: settings.transmission, fullExamId } });
+      const s = await api<PracticalSessionStart>("/api/practical/sessions", { method: "POST", json: { mode, exerciseCode, transmission: settings.transmission, vehicle: isVehicleId(settings.vehicle) ? settings.vehicle : DEFAULT_VEHICLE, fullExamId } });
       const track = buildTrack(s.track.config);
       const exerciseModule = s.exerciseCode ? track.modules.find((m) => m.code === s.exerciseCode)?.index : undefined;
       coreRef.current = new SimCore(track, {
         mode,
         transmission: s.transmission,
+        vehicle: s.vehicle,
         penalties: s.penalties.map((p) => ({ code: p.code, titleUz: p.titleUz, points: p.points, severity: p.severity })),
         failThreshold: s.settings.failThreshold,
         grossErrorEndsExam: s.settings.grossErrorEndsExam,
@@ -182,7 +184,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       setStartError(e instanceof FetchError ? e.message : "Simulyatorni ishga tushirib bo'lmadi.");
       setStage("briefing");
     }
-  }, [mode, exerciseCode, fullExamId, settings.transmission, settings.volume, settings.muted, settings.voice, examMode, pushFeed]);
+  }, [mode, exerciseCode, fullExamId, settings.transmission, settings.vehicle, settings.volume, settings.muted, settings.voice, examMode, pushFeed]);
 
   // --- Natijani serverga yuborish ---
   const sendResult = useCallback(async () => {
@@ -495,7 +497,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
         <Canvas shadows={settings.quality !== "low"} dpr={[DPR[settings.quality][0] * dprScale, DPR[settings.quality][1] * dprScale]} gl={{ antialias: settings.quality !== "low", powerPreference: "high-performance" }} camera={{ fov: 72, near: 0.05, far: 2500, position: [0, 2, 0] }}>
           <PerformanceMonitor onDecline={() => setDprScale((v) => Math.max(0.6, v - 0.15))} onIncline={() => setDprScale((v) => Math.min(1, v + 0.1))} />
           <Suspense fallback={null}>
-            <SimScene track={run.track} coreRef={coreRef} visualRef={visualRef} worldRef={worldRef} quality={settings.quality} camera={camera} paused={paused || stage !== "running"} head={head} onFrame={onFrame} />
+            <SimScene track={run.track} coreRef={coreRef} visualRef={visualRef} worldRef={worldRef} quality={settings.quality} camera={camera} paused={paused || stage !== "running"} head={head} vehicle={getVehicleSpec(run.session.vehicle)} onFrame={onFrame} />
           </Suspense>
         </Canvas>
       </div>
@@ -727,6 +729,7 @@ function Briefing({ mode, exerciseCode, config, configError, onRetry, startError
           <div className="rounded-2xl border border-border bg-surface p-6">
             <h2 className="text-sm font-semibold">Sozlamalar</h2>
             <div className="mt-4 grid gap-4">
+              <VehiclePicker value={isVehicleId(settings.vehicle) ? settings.vehicle : DEFAULT_VEHICLE} onChange={(v) => settings.set({ vehicle: v })} />
               <div className="grid gap-1.5">
                 <span className="text-xs font-medium text-muted">Uzatmalar qutisi</span>
                 <div className="grid grid-cols-2 gap-2">
@@ -859,3 +862,39 @@ function FinishOverlay({ core, run, mode, submit, onRetrySubmit, onRestart, back
 }
 
 export default Simulator;
+
+const fmt = (n: number, d = 2) => n.toFixed(d).replace(".", ",");
+
+/** O'quv avtomobilini tanlash (o'lchamlar fizikaga va server tekshiruviga ta'sir qiladi) */
+function VehiclePicker({ value, onChange }: { value: VehicleId; onChange: (v: VehicleId) => void }) {
+  const cur = VEHICLES[value];
+  return (
+    <fieldset className="grid gap-1.5">
+      <legend className="mb-1.5 text-xs font-medium text-muted">O&apos;quv avtomobili</legend>
+      <div className="grid gap-2">
+        {VEHICLE_IDS.map((id) => {
+          const v = VEHICLES[id];
+          const on = id === value;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(id)}
+              className={cn("flex items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors", on ? "border-primary bg-primary-soft" : "border-border hover:bg-surface-2")}
+            >
+              <span className="size-4 shrink-0 rounded-full border border-white/30" style={{ background: v.body.color }} aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">{v.name}</span>
+                <span className="block text-xs text-muted tabular-nums">
+                  {fmt(v.length)} m · baza {fmt(v.wheelbase)} m · {v.mass} kg
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted">{cur.summary} Rang: {cur.body.colorName}. Hech qaysi real avtomobil yoki brendning nusxasi emas.</p>
+    </fieldset>
+  );
+}

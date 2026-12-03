@@ -11,6 +11,7 @@ import { buildTrack, exerciseList } from "@/features/simulator/track/builder";
 import { trackConfigSchema } from "@/features/simulator/track/schema";
 import type { TrackConfig } from "@/features/simulator/track/types";
 import type { PracticalConfig, PracticalFinishInput, PracticalModeT, PracticalResultView, PracticalSessionStart } from "./types";
+import { getVehicleSpec, type VehicleId } from "@/features/simulator/vehicles";
 import { verifyPracticalRun, type ServerEvent } from "./verify";
 
 interface StoredReplay {
@@ -46,7 +47,7 @@ export async function getPracticalConfig(): Promise<PracticalConfig> {
 
 export async function startPracticalSession(
   userId: string,
-  input: { mode: PracticalModeT; exerciseCode?: string; transmission: "AT" | "MT"; fullExamId?: string },
+  input: { mode: PracticalModeT; exerciseCode?: string; transmission: "AT" | "MT"; vehicle: VehicleId; fullExamId?: string },
 ): Promise<PracticalSessionStart> {
   const cfg = await getPracticalConfig();
   if (!cfg.track.id) throw Errors.conflict("Avtodrom trassasi ma'lumotlar bazasida topilmadi. Administrator seed skriptini ishga tushirishi kerak.");
@@ -86,6 +87,7 @@ export async function startPracticalSession(
       mode: input.mode,
       exerciseCode,
       transmission: input.transmission,
+      vehicle: input.vehicle,
       replay: replay as unknown as Prisma.InputJsonValue,
     },
   });
@@ -96,6 +98,7 @@ export async function startPracticalSession(
     mode: input.mode,
     exerciseCode,
     transmission: input.transmission,
+    vehicle: input.vehicle,
     seed,
     startedAt: s.startedAt.toISOString(),
     serverNow: new Date().toISOString(),
@@ -128,7 +131,7 @@ export async function finishPracticalSession(sessionId: string, userId: string, 
   const exerciseModule = s.exerciseCode ? track.modules.find((m) => m.code === s.exerciseCode)?.index : undefined;
 
   const finishedAt = new Date();
-  const v = verifyPracticalRun(track, input, { mode, exerciseModule, wallElapsedMs: finishedAt.getTime() - s.startedAt.getTime(), speedLimitKmh: settings.speedLimitKmh });
+  const v = verifyPracticalRun(track, input, { mode, exerciseModule, wallElapsedMs: finishedAt.getTime() - s.startedAt.getTime(), speedLimitKmh: settings.speedLimitKmh, vehicle: getVehicleSpec(s.vehicle) });
 
   // Qulf: bir vaqtda ikki marta yakunlashning oldini olish
   const lock = await prisma.practicalSession.updateMany({ where: { id: s.id, status: "IN_PROGRESS" }, data: { status: v.fatal || input.aborted ? "ABORTED" : "FINISHED", finishedAt } });
@@ -224,6 +227,7 @@ export async function getPracticalResultView(id: string, viewer: { id: string; r
     status: s.status,
     exerciseCode: s.exerciseCode,
     transmission: s.transmission,
+    vehicle: getVehicleSpec(s.vehicle).id,
     startedAt: s.startedAt.toISOString(),
     finishedAt: s.finishedAt?.toISOString() ?? null,
     durationMs: s.durationMs,

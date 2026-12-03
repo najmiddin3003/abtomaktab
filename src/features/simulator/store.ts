@@ -4,6 +4,7 @@ import { persist } from "zustand/middleware";
 import type { ExerciseResult, Notice, SimEvent, WorldState } from "./exam-engine";
 
 import { CAMERA_LABELS, type CameraMode, type Quality } from "./constants";
+import { DEFAULT_VEHICLE, type VehicleId } from "./vehicles";
 
 export { CAMERA_LABELS };
 export type { CameraMode, Quality };
@@ -15,6 +16,7 @@ interface SimSettings {
   muted: boolean;
   voice: boolean;
   transmission: "AT" | "MT";
+  vehicle: VehicleId;
   showHints: boolean;
   set: (p: Partial<Omit<SimSettings, "set">>) => void;
 }
@@ -27,6 +29,7 @@ export const useSimSettings = create<SimSettings>()(
       muted: false,
       voice: true,
       transmission: "AT",
+      vehicle: DEFAULT_VEHICLE,
       showHints: true,
       set: (p) => set(p),
     }),

@@ -3,8 +3,8 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { ConeCollider, CuboidCollider, CylinderCollider, Physics, RigidBody, type RapierRigidBody } from "@react-three/rapier";
 import * as THREE from "three";
+import type { VehicleSpec } from "../vehicles";
 import type { SimCore } from "../sim-core";
-import { CAR } from "../vehicle";
 import type { BuiltTrack, ConeDef } from "../track/builder";
 
 /**
@@ -12,12 +12,12 @@ import type { BuiltTrack, ConeDef } from "../track/builder";
  * avtomobil esa kinematik jism — fizik konuslarni itaradi. Konus 10 sm dan ko'p siljisa yoki
  * og'sa — imtihon dvigateliga "konusga tegildi" sifatida uzatiladi.
  */
-export function PhysicsWorld({ track, coreRef, paused }: { track: BuiltTrack; coreRef: React.RefObject<SimCore | null>; paused: boolean }) {
+export function PhysicsWorld({ track, coreRef, paused, vehicle }: { track: BuiltTrack; coreRef: React.RefObject<SimCore | null>; paused: boolean; vehicle: VehicleSpec }) {
   const b = track.bounds;
   return (
     <Physics gravity={[0, -9.81, 0]} paused={paused} timeStep={1 / 60}>
       <CuboidCollider args={[(b.maxX - b.minX) / 2 + 100, 0.1, (b.maxZ - b.minZ) / 2 + 100]} position={[(b.minX + b.maxX) / 2, -0.1, (b.minZ + b.maxZ) / 2]} friction={0.9} />
-      <CarBody coreRef={coreRef} />
+      <CarBody coreRef={coreRef} vehicle={vehicle} />
       {track.cones.map((c) => (
         <Cone key={c.id} cone={c} coreRef={coreRef} />
       ))}
@@ -25,7 +25,9 @@ export function PhysicsWorld({ track, coreRef, paused }: { track: BuiltTrack; co
   );
 }
 
-function CarBody({ coreRef }: { coreRef: React.RefObject<SimCore | null> }) {
+function CarBody({ coreRef, vehicle }: { coreRef: React.RefObject<SimCore | null>; vehicle: VehicleSpec }) {
+  const hw = vehicle.width / 2;
+  const hl = vehicle.length / 2;
   const body = useRef<RapierRigidBody>(null);
   const q = useMemo(() => new THREE.Quaternion(), []);
   const e = useMemo(() => new THREE.Euler(0, 0, 0, "YXZ"), []);
@@ -39,7 +41,7 @@ function CarBody({ coreRef }: { coreRef: React.RefObject<SimCore | null> }) {
   });
   return (
     <RigidBody ref={body} type="kinematicPosition" colliders={false}>
-      <CuboidCollider args={[CAR.width / 2, 0.45, CAR.length / 2]} position={[0, 0.6, 0]} />
+      <CuboidCollider key={`${hw}-${hl}`} args={[hw, 0.45, hl]} position={[0, 0.6, 0]} />
     </RigidBody>
   );
 }

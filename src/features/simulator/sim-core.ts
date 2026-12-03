@@ -4,7 +4,7 @@
  * to'siqlar bilan to'qnashuv, qiyalik, imtihon dvigateliga holat uzatish va qayta ko'rish (replay) yozuvi.
  */
 import { dist, local, obbOverlap, toLocal, wrapAngle, type Frame, type OBB, type V2 } from "./math";
-import { CAR, createVehicle, gearLabel, shiftAT, shiftMT, speedKmh, stepVehicle, type Gear, type VehicleState } from "./vehicle";
+import { createVehicle, getVehicleSpec, gearLabel, shiftAT, shiftMT, speedKmh, stepVehicle, type Gear, type VehicleState } from "./vehicle";
 import { createInput, updateInput, type ActionKey, type InputState } from "./input";
 import { ExamEngine, type CarSnapshot, type EngineOptions, type Notice, type Signal } from "./exam-engine";
 import { heightAt, onRoad, type BuiltTrack } from "./track/builder";
@@ -19,6 +19,8 @@ const FIXED_DT = 1 / 120;
 
 export interface SimCoreOptions extends Omit<EngineOptions, "seed"> {
   transmission: "AT" | "MT";
+  /** O'quv avtomobili turi (vehicles.ts) */
+  vehicle?: string;
   seed?: number;
 }
 
@@ -57,11 +59,11 @@ export class SimCore {
     const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
     this.engine = new ExamEngine(track, { ...opts, seed });
     const spawn = opts.mode === "EXERCISE" && opts.exerciseModule !== undefined ? exerciseSpawn(track, opts.exerciseModule) : track.spawn;
-    this.car = createVehicle(spawn, opts.transmission);
+    this.car = createVehicle(spawn, opts.transmission, getVehicleSpec(opts.vehicle));
     if (opts.mode === "EXERCISE") {
       // Alohida mashqda tayyorgarlik bosqichi o'tkazib yuboriladi: dvigatel ishlayapti, kamar taqilgan
       this.car.engineOn = true;
-      this.car.rpm = CAR.idleRpm;
+      this.car.rpm = this.car.spec.idleRpm;
       this.belt = true;
     }
     this.updateHeight();
@@ -203,7 +205,7 @@ export class SimCore {
     // Starter: 0.8 s dan keyin dvigatel ishlaydi
     if (this.starterT !== null && this.t - this.starterT > 800) {
       this.starterT = null;
-      this.car = { ...this.car, engineOn: true, rpm: CAR.idleRpm };
+      this.car = { ...this.car, engineOn: true, rpm: this.car.spec.idleRpm };
     }
     const prevBlink = this.blinkOn;
     this.blinkOn = this.signal !== null && Math.floor(this.t / 380) % 2 === 0;
@@ -227,6 +229,7 @@ export class SimCore {
   }
 
   private grade() {
+    const CAR = this.car.spec;
     const f = local(this.car, CAR.wheelbase / 2, 0);
     const r = local(this.car, -CAR.wheelbase / 2, 0);
     const hf = heightAt(this.track, f.x, f.z);
@@ -238,11 +241,11 @@ export class SimCore {
   private updateHeight() {
     const g = this.grade();
     this.y = (g.hf + g.hr) / 2;
-    this.pitch = Math.atan2(g.hf - g.hr, CAR.wheelbase);
+    this.pitch = Math.atan2(g.hf - g.hr, this.car.spec.wheelbase);
   }
 
   get body(): OBB {
-    return { x: this.car.x, z: this.car.z, h: this.car.h, hl: CAR.length / 2, hw: CAR.width / 2 };
+    return { x: this.car.x, z: this.car.z, h: this.car.h, hl: this.car.spec.length / 2, hw: this.car.spec.width / 2 };
   }
 
   /** To'siqlar: avtomobilni to'siqdan itarib chiqarish va tezlikni so'ndirish */
@@ -286,6 +289,7 @@ export class SimCore {
 
   snapshot(): CarSnapshot {
     const c = this.car;
+    const CAR = c.spec;
     const f: Frame = c;
     const half = CAR.wheelbase / 2;
     const tw = CAR.width / 2 - 0.1;

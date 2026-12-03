@@ -3,9 +3,11 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Quality } from "../store";
+import type { BodyStyle, VehicleSpec } from "../vehicles";
 
 /**
- * Protsedural yengil sedan (original model — real brend nusxasi emas): kuzov, g'ildiraklar, chiroqlar,
+ * Protsedural o'quv sedanlari (original modellar — real brend nusxasi emas). Kuzov vehicles.ts dagi
+ * profil nuqtalaridan quriladi: kuzov, g'ildiraklar, chiroqlar,
  * salon (rul, priborlar paneli, pedallar, uzatmalar dastagi, qo'l tormozi, o'rindiqlar),
  * yon va salon oynalari (real vaqtda render qilinadi), tozalagichlar, haydovchi eshigi.
  * Mahalliy o'qlar: +z — oldinga, +x — chapga, +y — yuqoriga. Haydovchi chap tomonda (x = +0.37).
@@ -42,85 +44,219 @@ export function createCarVisual(): CarVisual {
   return { x: 0, y: 0, z: 0, h: 0, pitch: 0, steerAngle: 0, wheelSpin: 0, throttle: 0, brake: 0, clutch: 0, gear: "P", transmission: "AT", handbrake: true, door: false, signal: null, blinkOn: false, lights: false, wipers: false, braking: false, reversing: false, kmh: 0, rpm: 0, belt: false, engineOn: false, ignition: false };
 }
 
-export const DRIVER_EYE = new THREE.Vector3(0.37, 1.18, -0.2);
-export const MIRROR_POS = {
-  left: new THREE.Vector3(0.99, 1.0, 0.78),
-  right: new THREE.Vector3(-0.99, 1.0, 0.78),
-  rear: new THREE.Vector3(0.0, 1.3, 0.5),
-};
+/** Kabinaning asosiy nuqtalari va kamera/oyna joylashuvi — avtomobil turiga qarab hisoblanadi */
+export interface CarLayout {
+  /** Interyerning bazaviy modelga nisbatan siljishi (bazaviy model: old oyna asosi z=1.0, y=0.95) */
+  dz: number;
+  dy: number;
+  eye: THREE.Vector3;
+  mirrors: { left: THREE.Vector3; right: THREE.Vector3; rear: THREE.Vector3 };
+  cabinWidth: number;
+  /** Old oyna chizig'i: y balandlikdagi z */
+  windshieldZ: (y: number) => number;
+  /** Orqa oyna (C-ustun) chizig'i: y balandlikdagi z */
+  rearGlassZ: (y: number) => number;
+  /** Yon chiziq (beltline) balandligi z nuqtada */
+  beltY: (z: number) => number;
+}
 
-const BODY_COLOR = "#e8ecf0";
+const layoutCache = new Map<string, CarLayout>();
 
-/** Yon panel profili (g'ildirak arkalari bilan) — kuzov ikki yon devor + old va orqa bloklardan yig'iladi, salon ichi bo'sh */
-function sideProfile() {
-  const s = new THREE.Shape();
-  const arch = (cz: number) => {
-    const r = 0.41;
-    const a = Math.asin(0.07 / r);
-    s.lineTo(cz - Math.cos(a) * r, 0.38);
-    s.absarc(cz, 0.31, r, Math.PI - a, a, true);
+export function carLayout(spec: VehicleSpec): CarLayout {
+  const hit = layoutCache.get(spec.id);
+  if (hit) return hit;
+  const b = spec.body;
+  const [cz, cy] = b.cowl;
+  const [fz, fy] = b.roofFront;
+  const [rz, ry] = b.roofRear;
+  const [dz0, dy0] = b.deck;
+  const windshieldZ = (y: number) => cz + ((fz - cz) * (y - cy)) / (fy - cy);
+  const rearGlassZ = (y: number) => rz + ((dz0 - rz) * (ry - y)) / (ry - dy0);
+  const beltY = (z: number) => cy + ((dy0 - cy) * (cz - z)) / (cz - dz0);
+  const dz = cz - 1.0;
+  const dy = cy - 0.95;
+  const eye = new THREE.Vector3(0.37, 1.18 + dy, -0.2 + dz);
+  const rearY = eye.y + 0.11;
+  const half = spec.width / 2;
+  const l: CarLayout = {
+    dz,
+    dy,
+    eye,
+    mirrors: {
+      left: new THREE.Vector3(half + 0.12, cy + 0.05, cz - 0.22),
+      right: new THREE.Vector3(-half - 0.12, cy + 0.05, cz - 0.22),
+      rear: new THREE.Vector3(0, rearY, windshieldZ(rearY) - 0.07),
+    },
+    cabinWidth: spec.width - 2 * b.tumblehome,
+    windshieldZ,
+    rearGlassZ,
+    beltY,
   };
-  s.moveTo(-2.2, 0.38);
-  arch(-1.31);
-  arch(1.31);
-  s.lineTo(2.18, 0.38);
-  s.quadraticCurveTo(2.25, 0.45, 2.24, 0.62);
-  s.quadraticCurveTo(2.22, 0.76, 2.08, 0.8);
-  s.lineTo(1.0, 0.95);
-  s.lineTo(-1.45, 0.98);
-  s.lineTo(-2.06, 0.96);
-  s.quadraticCurveTo(-2.22, 0.92, -2.23, 0.74);
-  s.quadraticCurveTo(-2.24, 0.45, -2.2, 0.38);
+  layoutCache.set(spec.id, l);
+  return l;
+}
+
+/** Kvadratik Bezye nuqtasi */
+function qb(a: [number, number], c: [number, number], b: [number, number], t: number): [number, number] {
+  const u = 1 - t;
+  return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+}
+
+function roofControl(b: BodyStyle): [number, number] {
+  return [(b.roofFront[0] + b.roofRear[0]) / 2, Math.max(b.roofFront[1], b.roofRear[1]) + b.roofBulge];
+}
+
+/** Old qism: bamper pastidan old oyna asosigacha (shakl yo'li davom ettiriladi) */
+function frontCurve(s: THREE.Shape, b: BodyStyle) {
+  const [nlz, nly] = b.noseLow;
+  const [ntz, nty] = b.noseTop;
+  const [hz, hy] = b.hoodFront;
+  const [cz, cy] = b.cowl;
+  s.quadraticCurveTo(ntz + 0.015, (nly + nty) / 2, ntz, nty);
+  s.quadraticCurveTo(ntz - 0.01 - 0.03 * (1 - b.round), hy + 0.005, hz, hy);
+  s.quadraticCurveTo((hz + cz) / 2, (hy + cy) / 2 + 0.02 + 0.02 * b.round, cz, cy);
+  void nlz;
+}
+
+/** Orqa qism: orqa oyna asosidan bamper pastigacha */
+function rearCurve(s: THREE.Shape, b: BodyStyle) {
+  const [dz, dy] = b.deck;
+  const [tz, ty] = b.tailTop;
+  const [lz, ly] = b.tailLow;
+  s.quadraticCurveTo((dz + tz) / 2, Math.max(dy, ty) + 0.012 + 0.012 * b.round, tz, ty);
+  const r = 0.06 + 0.08 * b.round;
+  s.quadraticCurveTo(lz - 0.005, ty - 0.01, lz, ty - r);
+  s.quadraticCurveTo(lz - 0.012, (ty - r + ly) / 2, lz, ly);
+}
+
+/** Yon panel profili (g'ildirak arkalari bilan) */
+function sideProfile(spec: VehicleSpec) {
+  const b = spec.body;
+  const s = new THREE.Shape();
+  const ar = spec.wheelRadius + 0.1;
+  const arch = (cz: number) => {
+    const a = Math.asin(Math.min(0.95, (b.sill - spec.wheelRadius) / ar));
+    s.lineTo(cz - Math.cos(a) * ar, b.sill);
+    s.absarc(cz, spec.wheelRadius, ar, Math.PI - a, a, true);
+  };
+  const [lz] = b.tailLow;
+  s.moveTo(lz + 0.08, b.sill);
+  arch(-spec.wheelbase / 2);
+  arch(spec.wheelbase / 2);
+  s.lineTo(b.noseLow[0] - 0.08, b.sill);
+  s.quadraticCurveTo(b.noseLow[0], b.sill, b.noseLow[0], b.noseLow[1]);
+  frontCurve(s, b);
+  s.lineTo(b.deck[0], b.deck[1]);
+  rearCurve(s, b);
+  s.quadraticCurveTo(lz, b.sill, lz + 0.08, b.sill);
   return s;
 }
 
-function extrudeX(shape: THREE.Shape, depth: number, x0: number, bevel = 0.03) {
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 10 });
+function extrudeX(shape: THREE.Shape, depth: number, x0: number, bevel = 0.03, curveSegments = 10) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments });
   // Shakl tekisligi (x→z, y→y), ekstruziya o'qi −x tomonga
   g.rotateY(-Math.PI / 2);
   g.translate(x0, 0, 0);
   return g;
 }
 
-function bodyGeometries(width: number) {
-  const half = width / 2;
-  const side = sideProfile();
+function bodyGeometries(spec: VehicleSpec) {
+  const b = spec.body;
+  const L = carLayout(spec);
+  const half = spec.width / 2;
   const panel = 0.09;
-  // Old blok (kapot, bamper) — g'ildiraklar orasidagi kenglikda
+  const side = sideProfile(spec);
+  // Old blok (kapot, bamper) va orqa blok (yukxona) — yon panellar orasida
   const front = new THREE.Shape();
-  front.moveTo(0.98, 0.5);
-  front.lineTo(2.18, 0.5);
-  front.quadraticCurveTo(2.25, 0.52, 2.24, 0.62);
-  front.quadraticCurveTo(2.22, 0.76, 2.08, 0.8);
-  front.lineTo(0.98, 0.95);
+  front.moveTo(b.cowl[0], 0.5);
+  front.lineTo(b.noseLow[0], 0.5);
+  frontCurve(front, b);
   front.closePath();
   const rear = new THREE.Shape();
-  rear.moveTo(-1.45, 0.5);
-  rear.lineTo(-1.45, 0.98);
-  rear.lineTo(-2.06, 0.96);
-  rear.quadraticCurveTo(-2.22, 0.92, -2.23, 0.74);
-  rear.quadraticCurveTo(-2.24, 0.52, -2.2, 0.5);
+  rear.moveTo(b.deck[0], 0.5);
+  rear.lineTo(b.deck[0], b.deck[1]);
+  rearCurve(rear, b);
+  rear.lineTo(b.tailLow[0], 0.5);
   rear.closePath();
-  const inner = width - 2 * panel + 0.02;
+  const inner = spec.width - 2 * panel + 0.02;
+
+  // Shisha kabina (old, orqa va yon oynalar)
+  const rc = roofControl(b);
+  const cabin = new THREE.Shape();
+  cabin.moveTo(b.cowl[0], b.cowl[1] - 0.02);
+  cabin.lineTo(b.roofFront[0], b.roofFront[1]);
+  cabin.quadraticCurveTo(rc[0], rc[1], b.roofRear[0], b.roofRear[1]);
+  cabin.lineTo(b.deck[0], b.deck[1] - 0.02);
+  cabin.closePath();
+  const cw = L.cabinWidth;
+
+  // Tom — kabina yuqori egri chizig'i bo'ylab qalinlik bilan
+  const N = 14;
+  const top: [number, number][] = [];
+  for (let i = 0; i <= N; i++) top.push(qb(b.roofFront, rc, b.roofRear, i / N));
+  const roof = new THREE.Shape();
+  const t0 = top[0];
+  roof.moveTo(t0[0] + 0.01, t0[1] + 0.012);
+  for (const p of top.slice(1)) roof.lineTo(p[0], p[1] + 0.014);
+  for (const p of [...top].reverse()) roof.lineTo(p[0], p[1] - 0.035);
+  roof.closePath();
+
+  // Yon ramka: A/B/C ustunlar va tom yoni (kuzov rangi), oyna o'rinlari — teshik
+  const frame = new THREE.Shape();
+  frame.moveTo(b.cowl[0], b.cowl[1] - 0.01);
+  frame.lineTo(b.roofFront[0], b.roofFront[1] + 0.01);
+  for (const p of top.slice(1)) frame.lineTo(p[0], p[1] + 0.01);
+  frame.lineTo(b.deck[0], b.deck[1] - 0.01);
+  frame.closePath();
+  const yt = Math.min(b.roofFront[1], b.roofRear[1]) - 0.075;
+  const ybAt = (z: number) => L.beltY(z) + 0.03;
+  const zf0 = L.windshieldZ(ybAt(b.cowl[0] - 0.1)) - 0.085;
+  const zf1 = L.windshieldZ(yt) - 0.075;
+  const frontWin = new THREE.Path();
+  frontWin.moveTo(zf0, ybAt(zf0));
+  frontWin.lineTo(b.bPillarZ + 0.05, ybAt(b.bPillarZ + 0.05));
+  frontWin.lineTo(b.bPillarZ + 0.05, yt);
+  frontWin.lineTo(zf1, yt);
+  frontWin.closePath();
+  const zr1 = L.rearGlassZ(yt) + 0.06 + b.cPillarWidth * 0.3;
+  const zr0 = L.rearGlassZ(ybAt(b.deck[0]) + 0.02) + b.cPillarWidth;
+  const rearWin = new THREE.Path();
+  rearWin.moveTo(b.bPillarZ - 0.05, ybAt(b.bPillarZ - 0.05));
+  rearWin.lineTo(zr0, ybAt(zr0));
+  rearWin.lineTo(zr1, yt);
+  rearWin.lineTo(b.bPillarZ - 0.05, yt);
+  rearWin.closePath();
+  frame.holes.push(frontWin, rearWin);
+
   return {
     left: extrudeX(side, panel, half - 0.03),
     right: extrudeX(side, panel, -half + panel + 0.03),
     front: extrudeX(front, inner, inner / 2, 0.02),
     rear: extrudeX(rear, inner, inner / 2, 0.02),
+    cabin: extrudeX(cabin, cw - 0.01, (cw - 0.01) / 2, 0.01, 12),
+    roof: extrudeX(roof, cw - 0.02, (cw - 0.02) / 2, 0.02),
+    frameL: extrudeX(frame, 0.022, cw / 2 + 0.02, 0.006),
+    frameR: extrudeX(frame, 0.022, -cw / 2 + 0.002, 0.006),
+    windows: { yt, zf0, zf1, zr0, zr1 },
   };
 }
 
-function cabinGeometry(width: number) {
-  const s = new THREE.Shape();
-  s.moveTo(1.0, 0.95);
-  s.lineTo(0.12, 1.42);
-  s.quadraticCurveTo(-0.4, 1.47, -0.95, 1.42);
-  s.lineTo(-1.5, 0.99);
-  s.lineTo(1.0, 0.95);
-  const g = new THREE.ExtrudeGeometry(s, { depth: width, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
-  g.rotateY(-Math.PI / 2);
-  g.translate(width / 2, 0, 0);
-  return g;
+/** Old yuzning y balandlikdagi z koordinatasi (taxminiy, chiroqlarni joylash uchun) */
+function noseZAt(b: BodyStyle, y: number) {
+  const [ntz, nty] = b.noseTop;
+  const [hz, hy] = b.hoodFront;
+  if (y <= nty) return ntz;
+  const t = Math.min(1, (y - nty) / (hy - nty));
+  return ntz - (ntz - hz) * t * t;
+}
+
+function tailZAt(b: BodyStyle, y: number) {
+  const [tz, ty] = b.tailTop;
+  const [lz] = b.tailLow;
+  const r = 0.06 + 0.08 * b.round;
+  if (y <= ty - r) return lz;
+  const t = Math.min(1, (y - (ty - r)) / r);
+  return lz + (tz - lz) * t * t;
 }
 
 function useGaugeCanvas() {
@@ -214,28 +350,29 @@ function drawDashboard(g: CanvasRenderingContext2D, s: CarVisual) {
   icon(250, 225, s.door, "#ef4444", "ESHIK");
 }
 
-function Wheel({ front, side, spinRef, steerRef }: { front: boolean; side: 1 | -1; spinRef: React.RefObject<number>; steerRef: React.RefObject<number> }) {
+function Wheel({ front, side, spec, spinRef, steerRef }: { front: boolean; side: 1 | -1; spec: VehicleSpec; spinRef: React.RefObject<number>; steerRef: React.RefObject<number> }) {
   const steer = useRef<THREE.Group>(null);
   const spin = useRef<THREE.Group>(null);
   useFrame(() => {
     if (steer.current && front) steer.current.rotation.y = steerRef.current ?? 0;
     if (spin.current) spin.current.rotation.x = spinRef.current ?? 0;
   });
+  const r = spec.wheelRadius;
   return (
-    <group position={[side * 0.74, 0.31, front ? 1.31 : -1.31]}>
+    <group position={[(side * spec.track) / 2, r, ((front ? 1 : -1) * spec.wheelbase) / 2]}>
       <group ref={steer}>
         <group ref={spin}>
           <mesh rotation-z={Math.PI / 2} castShadow>
-            <cylinderGeometry args={[0.31, 0.31, 0.2, 24]} />
+            <cylinderGeometry args={[r, r, 0.2, 28]} />
             <meshStandardMaterial color="#121212" roughness={0.9} />
           </mesh>
           <mesh rotation-z={Math.PI / 2} position={[side * 0.101, 0, 0]}>
-            <cylinderGeometry args={[0.2, 0.2, 0.01, 18]} />
+            <cylinderGeometry args={[r * 0.66, r * 0.66, 0.01, 22]} />
             <meshStandardMaterial color="#b8bec7" metalness={0.85} roughness={0.25} />
           </mesh>
           {[0, 1, 2, 3, 4].map((k) => (
             <mesh key={k} position={[side * 0.105, 0, 0]} rotation-x={(k * Math.PI * 2) / 5}>
-              <boxGeometry args={[0.012, 0.36, 0.045]} />
+              <boxGeometry args={[0.012, r * 1.16, 0.045]} />
               <meshStandardMaterial color="#8b929c" metalness={0.8} roughness={0.3} />
             </mesh>
           ))}
@@ -245,7 +382,7 @@ function Wheel({ front, side, spinRef, steerRef }: { front: boolean; side: 1 | -
   );
 }
 
-export function CarModel({ carRef, quality, interior = true, mirrorsActive }: { carRef: React.RefObject<CarVisual>; quality: Quality; interior?: boolean; mirrorsActive: React.RefObject<boolean> }) {
+export function CarModel({ carRef, spec, quality, interior = true, mirrorsActive }: { carRef: React.RefObject<CarVisual>; spec: VehicleSpec; quality: Quality; interior?: boolean; mirrorsActive: React.RefObject<boolean> }) {
   const root = useRef<THREE.Group>(null);
   const pitchG = useRef<THREE.Group>(null);
   const wheelSteerL = useRef(0);
@@ -258,24 +395,28 @@ export function CarModel({ carRef, quality, interior = true, mirrorsActive }: { 
   const gearLever = useRef<THREE.Group>(null);
   const handbrake = useRef<THREE.Group>(null);
   const pedals = useRef<(THREE.Group | null)[]>([]);
+  const b = spec.body;
+  const L = carLayout(spec);
   const mats = useMemo(
     () => ({
-      body: new THREE.MeshPhysicalMaterial({ color: BODY_COLOR, metalness: 0.55, roughness: 0.32, clearcoat: quality === "low" ? 0 : 0.8, clearcoatRoughness: 0.15 }),
-      glass: new THREE.MeshPhysicalMaterial({ color: "#16232e", metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }),
+      body: new THREE.MeshPhysicalMaterial({ color: b.color, metalness: 0.5, roughness: 0.3, clearcoat: quality === "low" ? 0 : 0.8, clearcoatRoughness: 0.12 }),
+      glass: new THREE.MeshPhysicalMaterial({ color: "#0d1820", metalness: 0.2, roughness: 0.04, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
       trim: new THREE.MeshStandardMaterial({ color: "#16181c", roughness: 0.7 }),
-      pillar: new THREE.MeshStandardMaterial({ color: "#3a3d43", roughness: 0.8 }),
-      interior: new THREE.MeshStandardMaterial({ color: "#2a2d33", roughness: 0.85 }),
-      seat: new THREE.MeshStandardMaterial({ color: "#3a3d44", roughness: 0.95 }),
+      seam: new THREE.MeshStandardMaterial({ color: "#0b0c0e", roughness: 0.9 }),
+      interior: new THREE.MeshStandardMaterial({ color: "#3a3e46", roughness: 0.85 }),
+      seat: new THREE.MeshStandardMaterial({ color: "#4a4f58", roughness: 0.95 }),
       chrome: new THREE.MeshStandardMaterial({ color: "#c7ccd3", metalness: 0.9, roughness: 0.2 }),
       head: new THREE.MeshStandardMaterial({ color: "#f8fafc", emissive: "#fff6dc", emissiveIntensity: 0, toneMapped: false }),
+      headHousing: new THREE.MeshStandardMaterial({ color: "#1f2328", metalness: 0.4, roughness: 0.3 }),
       tail: new THREE.MeshStandardMaterial({ color: "#7f1d1d", emissive: "#ff1a1a", emissiveIntensity: 0.2, toneMapped: false }),
       signalL: new THREE.MeshStandardMaterial({ color: "#7c4a03", emissive: "#ffa000", emissiveIntensity: 0, toneMapped: false }),
       signalR: new THREE.MeshStandardMaterial({ color: "#7c4a03", emissive: "#ffa000", emissiveIntensity: 0, toneMapped: false }),
       reverse: new THREE.MeshStandardMaterial({ color: "#d1d5db", emissive: "#ffffff", emissiveIntensity: 0, toneMapped: false }),
     }),
-    [quality],
+    [quality, b.color],
   );
-  const geos = useMemo(() => ({ ...bodyGeometries(1.74), cabin: cabinGeometry(1.56) }), []);
+  const geos = useMemo(() => bodyGeometries(spec), [spec]);
+  useEffect(() => () => Object.values(geos).forEach((g) => g instanceof THREE.BufferGeometry && g.dispose()), [geos]);
   const gauge = useGaugeCanvas();
   const lastGauge = useRef(0);
   const headLight = useRef<THREE.SpotLight>(null);
@@ -364,7 +505,7 @@ export function CarModel({ carRef, quality, interior = true, mirrorsActive }: { 
       const prevTarget = gl.getRenderTarget();
       for (const key of ["left", "right", "rear"] as const) {
         const cam = mirrorCams[key];
-        const p = MIRROR_POS[key].clone();
+        const p = L.mirrors[key].clone();
         if (key !== "rear") p.z -= 0.05;
         cam.position.copy(root.current.localToWorld(p));
         const yaw = key === "left" ? -0.22 : key === "right" ? 0.22 : 0;
@@ -381,6 +522,21 @@ export function CarModel({ carRef, quality, interior = true, mirrorsActive }: { 
   });
 
   const shadows = quality !== "low";
+  const half = spec.width / 2;
+  const ar = spec.wheelRadius + 0.1;
+  const frontDoorZ = spec.wheelbase / 2 - ar - 0.07;
+  const rearDoorZ = -spec.wheelbase / 2 + ar + 0.02;
+  const beltAt = (z: number) => L.beltY(z);
+  const doorTop = beltAt(b.bPillarZ) - 0.02;
+  const doorH = doorTop - (b.sill + 0.06);
+  const hlZ = noseZAt(b, b.headlight.y);
+  const tlZ = tailZAt(b, b.taillight.y);
+  const wsAngle = Math.atan2(b.roofFront[1] - b.cowl[1], b.cowl[0] - b.roofFront[0]);
+  // Orqa o'rindiq suyanchig'i orqa oyna chizig'idan oldinda va pastda bo'ladi
+  const rearBackTop = Math.min(b.deck[1] + 0.16, b.roofRear[1] - 0.3);
+  const rearBackZ = L.rearGlassZ(rearBackTop) + 0.12;
+  const rearBenchZ = rearBackZ + 0.24;
+  const seamX = half + 0.004;
   return (
     <group ref={root}>
       <group ref={pitchG}>
@@ -388,76 +544,105 @@ export function CarModel({ carRef, quality, interior = true, mirrorsActive }: { 
           <mesh key={k} geometry={geos[k]} material={mats.body} castShadow={shadows} receiveShadow />
         ))}
         <mesh geometry={geos.cabin} material={mats.glass} />
-        {/* Tom va ustunlar */}
-        <mesh position={[0, 1.445, -0.42]} material={mats.body} castShadow={shadows}>
-          <boxGeometry args={[1.5, 0.05, 1.05]} />
-        </mesh>
-        <mesh position={[0, 1.415, -0.42]} material={mats.interior}>
-          <boxGeometry args={[1.44, 0.02, 1.0]} />
-        </mesh>
-        {[0.77, -0.77].map((x) => (
-          <group key={x}>
-            <mesh position={[x, 1.185, 0.56]} rotation-x={0.49} material={mats.pillar}>
-              <boxGeometry args={[0.05, 0.05, 1.0]} />
-            </mesh>
-            <mesh position={[x, 1.2, -0.3]} material={mats.pillar}>
-              <boxGeometry args={[0.05, 0.46, 0.09]} />
-            </mesh>
-            <mesh position={[x, 1.205, -1.225]} rotation-x={-0.66} material={mats.pillar}>
-              <boxGeometry args={[0.06, 0.08, 0.74]} />
+        <mesh geometry={geos.roof} material={mats.body} castShadow={shadows} />
+        <mesh geometry={geos.frameL} material={mats.body} castShadow={shadows} />
+        <mesh geometry={geos.frameR} material={mats.body} castShadow={shadows} />
+
+        {/* Eshik choklari, tutqichlar, yon molding */}
+        {[1, -1].map((sx) => (
+          <group key={`side${sx}`}>
+            {[frontDoorZ, b.bPillarZ, rearDoorZ].map((z) => (
+              <mesh key={z} position={[sx * seamX, (b.sill + 0.06 + beltAt(z)) / 2, z]} material={mats.seam}>
+                <boxGeometry args={[0.004, beltAt(z) - b.sill - 0.08, 0.008]} />
+              </mesh>
+            ))}
+            {[b.bPillarZ + 0.14, rearDoorZ + 0.14].map((z) => (
+              <mesh key={`hd${z}`} position={[sx * (half + 0.012), beltAt(z) - 0.1, z]} material={b.sideMoldingY ? mats.chrome : mats.body}>
+                <boxGeometry args={[0.02, 0.035, 0.14]} />
+              </mesh>
+            ))}
+            {b.sideMoldingY > 0 && (
+              <mesh position={[sx * (half + 0.006), b.sideMoldingY, (frontDoorZ + rearDoorZ) / 2]} material={mats.trim}>
+                <boxGeometry args={[0.012, 0.04, frontDoorZ - rearDoorZ]} />
+              </mesh>
+            )}
+            {/* Oyna pastidagi qora chiziq */}
+            <mesh position={[sx * (L.cabinWidth / 2 + 0.012), beltAt((b.cowl[0] + b.deck[0]) / 2) + 0.012, (b.cowl[0] + b.deck[0]) / 2]} rotation-x={Math.atan2(b.deck[1] - b.cowl[1], b.cowl[0] - b.deck[0])} material={mats.trim}>
+              <boxGeometry args={[0.02, 0.018, b.cowl[0] - b.deck[0] - 0.1]} />
             </mesh>
           </group>
         ))}
-        {/* Chiroqlar */}
-        {[0.6, -0.6].map((x) => (
-          <mesh key={`h${x}`} position={[x, 0.7, 2.2]} rotation-x={0.25} material={mats.head}>
-            <boxGeometry args={[0.38, 0.12, 0.08]} />
-          </mesh>
+
+        {/* Old chiroqlar (korpus + nur manbai), burilish ko'rsatkichlari */}
+        {[1, -1].map((sx) => (
+          <group key={`hl${sx}`} position={[sx * b.headlight.x, b.headlight.y, hlZ - 0.05]} rotation-x={b.headlight.tilt}>
+            <mesh material={mats.headHousing}>
+              <boxGeometry args={[b.headlight.w, b.headlight.h, 0.12]} />
+            </mesh>
+            <mesh position={[sx * -0.04, 0, 0.055]} material={mats.head}>
+              <boxGeometry args={[b.headlight.w * 0.55, b.headlight.h * 0.62, 0.02]} />
+            </mesh>
+            <mesh position={[sx * (b.headlight.w / 2 - 0.04), 0, 0.05]} material={sx > 0 ? mats.signalL : mats.signalR}>
+              <boxGeometry args={[0.07, b.headlight.h * 0.6, 0.03]} />
+            </mesh>
+          </group>
         ))}
-        {[0.62, -0.62].map((x) => (
-          <mesh key={`t${x}`} position={[x, 0.82, -2.2]} material={mats.tail}>
-            <boxGeometry args={[0.36, 0.13, 0.07]} />
-          </mesh>
+        {/* Panjara */}
+        <mesh position={[0, b.grille.y, noseZAt(b, b.grille.y) - 0.02]} material={mats.trim}>
+          <boxGeometry args={[b.grille.w, b.grille.h, 0.06]} />
+        </mesh>
+        <mesh position={[0, b.grille.y + b.grille.h / 2 - 0.015, noseZAt(b, b.grille.y) + 0.012]} material={mats.chrome}>
+          <boxGeometry args={[b.grille.w * 0.9, 0.012, 0.01]} />
+        </mesh>
+        {/* Orqa chiroqlar */}
+        {[1, -1].map((sx) => (
+          <group key={`tl${sx}`} position={[sx * b.taillight.x, b.taillight.y, tlZ + 0.03]}>
+            <mesh material={mats.tail}>
+              <boxGeometry args={[b.taillight.w, b.taillight.h, 0.08]} />
+            </mesh>
+            <mesh position={[sx * (b.taillight.w / 2 - 0.05), 0, -0.002]} material={sx > 0 ? mats.signalL : mats.signalR}>
+              <boxGeometry args={[0.08, b.taillight.h * 0.8, 0.082]} />
+            </mesh>
+          </group>
         ))}
-        <mesh position={[0.82, 0.62, 2.12]} material={mats.signalL}>
-          <boxGeometry args={[0.1, 0.08, 0.1]} />
+        <mesh position={[0, b.taillight.y - 0.02, tailZAt(b, b.taillight.y - 0.02) + 0.02]} material={mats.reverse}>
+          <boxGeometry args={[0.16, 0.05, 0.06]} />
         </mesh>
-        <mesh position={[-0.82, 0.62, 2.12]} material={mats.signalR}>
-          <boxGeometry args={[0.1, 0.08, 0.1]} />
-        </mesh>
-        <mesh position={[0.84, 0.9, -2.18]} material={mats.signalL}>
-          <boxGeometry args={[0.08, 0.1, 0.06]} />
-        </mesh>
-        <mesh position={[-0.84, 0.9, -2.18]} material={mats.signalR}>
-          <boxGeometry args={[0.08, 0.1, 0.06]} />
-        </mesh>
-        <mesh position={[0, 0.82, -2.2]} material={mats.reverse}>
-          <boxGeometry args={[0.2, 0.08, 0.06]} />
-        </mesh>
-        {/* Panjara va raqam o'rni */}
-        <mesh position={[0, 0.58, 2.24]} material={mats.trim}>
-          <boxGeometry args={[0.9, 0.16, 0.04]} />
-        </mesh>
-        <mesh position={[0, 0.5, -2.255]}>
+        {/* Bamper qoplamalari va raqam o'rni */}
+        {b.lowerTrim && (
+          <>
+            <mesh position={[0, b.noseLow[1] + 0.03, b.noseLow[0] - 0.03]} material={mats.trim}>
+              <boxGeometry args={[spec.width - 0.3, 0.08, 0.08]} />
+            </mesh>
+            <mesh position={[0, b.tailLow[1] + 0.03, b.tailLow[0] + 0.03]} material={mats.trim}>
+              <boxGeometry args={[spec.width - 0.3, 0.08, 0.08]} />
+            </mesh>
+          </>
+        )}
+        <mesh position={[0, (b.noseLow[1] + b.noseTop[1]) / 2 - 0.03, b.noseTop[0] + 0.012]}>
           <boxGeometry args={[0.52, 0.11, 0.01]} />
           <meshStandardMaterial color="#f8fafc" />
         </mesh>
-        <spotLight ref={headLight} position={[0, 0.7, 2.3]} angle={0.5} penumbra={0.5} distance={60} intensity={0} target={headTarget} color="#fff3d6" />
+        <mesh position={[0, b.tailLow[1] + 0.17, b.tailLow[0] - 0.008]}>
+          <boxGeometry args={[0.52, 0.11, 0.01]} />
+          <meshStandardMaterial color="#f8fafc" />
+        </mesh>
+        <spotLight ref={headLight} position={[0, b.headlight.y, b.noseTop[0] + 0.1]} angle={0.5} penumbra={0.5} distance={60} intensity={0} target={headTarget} color="#fff3d6" />
         <primitive object={headTarget} position={[0, 0, 12]} />
 
-        {/* Haydovchi eshigi (chap) */}
-        <group ref={door} position={[0.885, 0, 0.88]}>
-          <mesh position={[0, 0.66, -0.55]} material={mats.body} castShadow={shadows}>
-            <boxGeometry args={[0.03, 0.56, 1.06]} />
+        {/* Haydovchi eshigi (chap) — oshiq-moshiq old chetida */}
+        <group ref={door} position={[half + 0.012, 0, frontDoorZ]}>
+          <mesh position={[0, b.sill + 0.06 + doorH / 2, (b.bPillarZ - frontDoorZ) / 2]} material={mats.body} castShadow={shadows}>
+            <boxGeometry args={[0.025, doorH, frontDoorZ - b.bPillarZ - 0.01]} />
           </mesh>
-          <mesh position={[-0.03, 0.66, -0.55]} material={mats.interior}>
-            <boxGeometry args={[0.03, 0.54, 1.0]} />
+          <mesh position={[-0.026, b.sill + 0.06 + doorH / 2, (b.bPillarZ - frontDoorZ) / 2]} material={mats.interior}>
+            <boxGeometry args={[0.025, doorH - 0.02, frontDoorZ - b.bPillarZ - 0.06]} />
           </mesh>
         </group>
 
         {/* Yon oynalar korpusi va oyna sirtlari */}
         {(["left", "right"] as const).map((k) => {
-          const p = MIRROR_POS[k];
+          const p = L.mirrors[k];
           const sx = k === "left" ? 1 : -1;
           return (
             <group key={k} position={[p.x, p.y, p.z]}>
@@ -476,7 +661,7 @@ export function CarModel({ carRef, quality, interior = true, mirrorsActive }: { 
 
         {/* Tozalagichlar */}
         {[[0.35, wiperL], [-0.15, wiperR]].map(([x, ref], i) => (
-          <group key={i} position={[x as number, 0.99, 0.97]} rotation-x={-1.07}>
+          <group key={i} position={[x as number, b.cowl[1] + 0.035, b.cowl[0] - 0.03]} rotation-x={-(Math.PI / 2 - wsAngle)}>
             <group ref={ref as React.RefObject<THREE.Group>}>
               <mesh position={[0.25, 0, 0.01]} material={mats.trim}>
                 <boxGeometry args={[0.5, 0.015, 0.02]} />
@@ -486,22 +671,34 @@ export function CarModel({ carRef, quality, interior = true, mirrorsActive }: { 
         ))}
 
         {/* G'ildiraklar */}
-        <Wheel front side={1} spinRef={spin} steerRef={wheelSteerL} />
-        <Wheel front side={-1} spinRef={spin} steerRef={wheelSteerR} />
-        <Wheel front={false} side={1} spinRef={spin} steerRef={wheelSteerL} />
-        <Wheel front={false} side={-1} spinRef={spin} steerRef={wheelSteerR} />
+        <Wheel front side={1} spec={spec} spinRef={spin} steerRef={wheelSteerL} />
+        <Wheel front side={-1} spec={spec} spinRef={spin} steerRef={wheelSteerR} />
+        <Wheel front={false} side={1} spec={spec} spinRef={spin} steerRef={wheelSteerL} />
+        <Wheel front={false} side={-1} spec={spec} spinRef={spin} steerRef={wheelSteerR} />
 
         {interior && (
           <group>
+            {/* Orqa o'rindiq — orqa oyna chizig'idan hisoblanadi */}
+            <mesh position={[0, 0.62, rearBenchZ]} material={mats.seat}>
+              <boxGeometry args={[spec.width - 0.34, 0.14, 0.44]} />
+            </mesh>
+            <mesh position={[0, (0.66 + rearBackTop) / 2, rearBackZ]} rotation-x={-0.15} material={mats.seat}>
+              <boxGeometry args={[spec.width - 0.34, rearBackTop - 0.66, 0.12]} />
+            </mesh>
+            {/* Orqa tokcha */}
+            <mesh position={[0, b.deck[1] - 0.02, (rearBackZ + b.deck[0]) / 2 - 0.03]} material={mats.trim}>
+              <boxGeometry args={[spec.width - 0.3, 0.02, Math.max(0.05, rearBackZ - b.deck[0] - 0.08)]} />
+            </mesh>
             {/* Pol va eshik qoplamalari */}
             <mesh position={[0, 0.36, -0.2]} material={mats.interior}>
-              <boxGeometry args={[1.6, 0.04, 2.6]} />
+              <boxGeometry args={[spec.width - 0.14, 0.04, 2.6]} />
             </mesh>
-            {[0.81, -0.81].map((x) => (
-              <mesh key={x} position={[x, 0.66, -0.25]} material={mats.interior}>
+            {[1, -1].map((sx) => (
+              <mesh key={sx} position={[sx * (half - 0.06), 0.66, -0.25]} material={mats.interior}>
                 <boxGeometry args={[0.04, 0.58, 2.3]} />
               </mesh>
             ))}
+            <group position={[0, L.dy, L.dz]}>
             {/* Torpedo */}
             <mesh position={[0, 0.86, 0.78]} material={mats.interior}>
               <boxGeometry args={[1.6, 0.22, 0.42]} />
@@ -570,7 +767,7 @@ export function CarModel({ carRef, quality, interior = true, mirrorsActive }: { 
                 </mesh>
               </group>
             ))}
-            {/* O'rindiqlar */}
+            {/* Old o'rindiqlar */}
             {[0.37, -0.37].map((x) => (
               <group key={x} position={[x, 0, -0.45]}>
                 <mesh position={[0, 0.55, 0]} material={mats.seat}>
@@ -584,14 +781,9 @@ export function CarModel({ carRef, quality, interior = true, mirrorsActive }: { 
                 </mesh>
               </group>
             ))}
-            <mesh position={[0, 0.62, -1.3]} material={mats.seat}>
-              <boxGeometry args={[1.4, 0.14, 0.5]} />
-            </mesh>
-            <mesh position={[0, 0.92, -1.55]} rotation-x={-0.15} material={mats.seat}>
-              <boxGeometry args={[1.4, 0.6, 0.12]} />
-            </mesh>
+            </group>
             {/* Salon oynasi */}
-            <group position={[MIRROR_POS.rear.x, MIRROR_POS.rear.y, MIRROR_POS.rear.z]}>
+            <group position={[L.mirrors.rear.x, L.mirrors.rear.y, L.mirrors.rear.z]}>
               <mesh position={[0, 0.06, 0.03]} material={mats.trim}>
                 <boxGeometry args={[0.02, 0.08, 0.02]} />
               </mesh>

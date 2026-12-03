@@ -13,8 +13,8 @@
  * Cheklov: to'liq fizikani serverda qayta ishga tushirmaymiz, shuning uchun nozik hodisalar (masalan,
  * konusga tegish) mijoz xabariga tayanadi. Bu README'da ochiq yozilgan.
  */
-import { fwd, obbCorners, segmentsIntersect, toLocal, type V2 } from "@/features/simulator/math";
-import { CAR } from "@/features/simulator/vehicle";
+import { fwd, obbCorners, crossesLineForward, toLocal, type V2 } from "@/features/simulator/math";
+import { getVehicleSpec, type VehicleSpec } from "@/features/simulator/vehicles";
 import type { BuiltTrack } from "@/features/simulator/track/builder";
 import type { PracticalFinishInput } from "./types";
 
@@ -23,6 +23,8 @@ export interface VerifyOptions {
   exerciseModule?: number;
   wallElapsedMs: number;
   speedLimitKmh: number;
+  /** Sessiyada tanlangan avtomobil (o'lchamlari FINISH maydonini tekshirishda ishlatiladi) */
+  vehicle?: VehicleSpec;
 }
 
 export interface ServerEvent {
@@ -103,9 +105,7 @@ export function verifyPracticalRun(track: BuiltTrack, input: PracticalFinishInpu
     for (let j = current; j <= Math.min(last, current + 2); j++) {
       const m = mods[j];
       const [a, bb] = m.exitLine;
-      if (!segmentsIntersect(p0, p1, a, bb)) continue;
-      const F = fwd(m.exit.h);
-      if (F.x * move.x + F.z * move.z <= 0) continue;
+      if (!crossesLineForward(p0, p1, a, bb, fwd(m.exit.h))) continue;
       for (let k = current; k < j; k++) res.skipped.add(k);
       res.completed.add(j);
       current = j + 1;
@@ -113,6 +113,7 @@ export function verifyPracticalRun(track: BuiltTrack, input: PracticalFinishInpu
     }
   }
   // FINISH moduli chiziqni kesib emas, belgilangan maydonda to'xtab, qo'l tormozini ko'tarish bilan yakunlanadi
+  const CAR = opts.vehicle ?? getVehicleSpec(null);
   const fin = mods[current];
   if (fin && current <= last && fin.cfg.type === "FINISH") {
     const box = [fin.cfg.length - 9, fin.cfg.length - 2];

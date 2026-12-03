@@ -62,6 +62,21 @@ export function segmentsIntersect(p1: V2, p2: V2, q1: V2, q2: V2): boolean {
   return d1 * d2 < 0 && d3 * d4 < 0;
 }
 
+/**
+ * Harakat kesmasi p0→p1 chiziq a–b ni F yo'nalishida kesib o'tdimi (yarim ochiq: p0 chiziq orqasida,
+ * p1 chiziqda yoki undan oldinda). Replay nuqtasi aynan chiziq ustiga tushganda ham kesish bir marta sanaladi.
+ */
+export function crossesLineForward(p0: V2, p1: V2, a: V2, b: V2, F: V2): boolean {
+  const s0 = dot(F, sub(p0, a));
+  const s1 = dot(F, sub(p1, a));
+  if (!(s0 < 0 && s1 >= 0)) return false;
+  const t = s0 / (s0 - s1);
+  const hit = add(p0, scale(sub(p1, p0), t));
+  const ab = sub(b, a);
+  const u = dot(sub(hit, a), ab) / Math.max(1e-9, dot(ab, ab));
+  return u >= 0 && u <= 1;
+}
+
 /** Kesma bo'yicha nuqtagacha eng qisqa masofa */
 export function distToSegment(p: V2, a: V2, b: V2): number {
   const ab = sub(b, a);

@@ -7,7 +7,8 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { SimCore } from "../sim-core";
 import type { CameraMode, Quality } from "../store";
 import type { BuiltTrack } from "../track/builder";
-import { CarModel, DRIVER_EYE, MIRROR_POS, type CarVisual } from "./car-model";
+import { CarModel, carLayout, type CarVisual } from "./car-model";
+import type { VehicleSpec } from "../vehicles";
 import { TrackMesh } from "./track-mesh";
 import { Props, type WorldRef } from "./props";
 import { PhysicsWorld } from "./physics-world";
@@ -24,7 +25,8 @@ function carObject(o: THREE.Object3D, v: CarVisual) {
   o.updateMatrixWorld(true);
 }
 
-function CameraRig({ visualRef, mode, head }: { visualRef: React.RefObject<CarVisual>; mode: CameraMode; head: React.RefObject<HeadLook> }) {
+function CameraRig({ visualRef, mode, head, vehicle }: { visualRef: React.RefObject<CarVisual>; mode: CameraMode; head: React.RefObject<HeadLook>; vehicle: VehicleSpec }) {
+  const layout = carLayout(vehicle);
   const { camera } = useThree();
   const carObj = useMemo(() => new THREE.Object3D(), []);
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, "YXZ"), look: new THREE.Vector3() }), []);
@@ -49,7 +51,7 @@ function CameraRig({ visualRef, mode, head }: { visualRef: React.RefObject<CarVi
     const cam = camera;
     switch (mode) {
       case "first": {
-        cam.position.copy(carObj.localToWorld(tmp.v.copy(DRIVER_EYE)));
+        cam.position.copy(carObj.localToWorld(tmp.v.copy(layout.eye)));
         tmp.e.set(head.current.pitch, Math.PI + head.current.yaw, 0, "YXZ");
         tmp.q.setFromEuler(tmp.e);
         cam.quaternion.copy(carObj.quaternion).multiply(tmp.q);
@@ -87,7 +89,7 @@ function CameraRig({ visualRef, mode, head }: { visualRef: React.RefObject<CarVi
       }
       default: {
         const key = mode === "mirrorLeft" ? "left" : mode === "mirrorRight" ? "right" : "rear";
-        const p = MIRROR_POS[key].clone();
+        const p = layout.mirrors[key].clone();
         if (key !== "rear") p.z -= 0.05;
         cam.position.copy(carObj.localToWorld(p));
         const yaw = key === "left" ? -0.22 : key === "right" ? 0.22 : 0;
@@ -184,6 +186,7 @@ export function SimScene({
   camera,
   paused,
   head,
+  vehicle,
   onFrame,
 }: {
   track: BuiltTrack;
@@ -194,6 +197,7 @@ export function SimScene({
   camera: CameraMode;
   paused: boolean;
   head: React.RefObject<HeadLook>;
+  vehicle: VehicleSpec;
   onFrame: (dt: number) => void;
 }) {
   const mirrorsActive = useRef(true);
@@ -210,9 +214,9 @@ export function SimScene({
       <SimLoop coreRef={coreRef} visualRef={visualRef} worldRef={worldRef} paused={paused} onFrame={onFrame} />
       <TrackMesh track={track} quality={quality} />
       <Props track={track} worldRef={worldRef} quality={quality} />
-      <PhysicsWorld track={track} coreRef={coreRef} paused={paused} />
-      <CarModel carRef={visualRef} quality={quality} mirrorsActive={mirrorsActive} />
-      <CameraRig visualRef={visualRef} mode={camera} head={head} />
+      <PhysicsWorld track={track} coreRef={coreRef} paused={paused} vehicle={vehicle} />
+      <CarModel carRef={visualRef} spec={vehicle} quality={quality} mirrorsActive={mirrorsActive} />
+      <CameraRig visualRef={visualRef} mode={camera} head={head} vehicle={vehicle} />
       {/* Uzoqdagi tog'lar silueti — sahna chegarasi */}
       <mesh position={[(b.minX + b.maxX) / 2, -0.04, (b.minZ + b.maxZ) / 2]} rotation-x={-Math.PI / 2}>
         <ringGeometry args={[600, 1400, 48]} />

@@ -4,9 +4,11 @@ import { DEFAULT_TRACK } from "@/features/simulator/track/default-track";
 import { DEFAULT_PENALTIES } from "@/config/penalties";
 import { dist, local, toLocal, type V2 } from "@/features/simulator/math";
 import { SimCore, exerciseSpawn } from "@/features/simulator/sim-core";
-import { CAR } from "@/features/simulator/vehicle";
+import { getVehicleSpec } from "@/features/simulator/vehicles";
 import { verifyPracticalRun } from "@/lib/practical/verify";
 import type { PracticalFinishInput } from "@/lib/practical/types";
+
+const CAR = getVehicleSpec("classic");
 
 const track = buildTrack(DEFAULT_TRACK);
 const penalties = DEFAULT_PENALTIES.map((p) => ({ code: p.code, titleUz: p.titleUz, points: p.points, severity: p.severity }));
@@ -45,9 +47,9 @@ function drive(core: SimCore, track: BuiltTrack, maxSec = 600) {
     while (j < path.length - 1 && dist(path[j], c) < Ld) j++;
     const tgt = toLocal(c, path[j]);
     const curvature = (2 * tgt.l) / Math.max(1, tgt.a * tgt.a + tgt.l * tgt.l);
-    const want = Math.atan(CAR.wheelbase * curvature);
+    const want = Math.atan(c.spec.wheelbase * curvature);
     const speedFactor = 1 / (1 + Math.abs(c.v) / 18);
-    core.input.touchSteer = Math.max(-1, Math.min(1, want / (CAR.maxSteer * (0.35 + 0.65 * speedFactor))));
+    core.input.touchSteer = Math.max(-1, Math.min(1, want / (c.spec.maxSteer * (0.35 + 0.65 * speedFactor))));
 
     const cur = core.engine.currentModule();
     const code = cur?.code;
@@ -134,6 +136,25 @@ describe("simulyatsiya + imtihon dvigateli + server tekshiruvi", () => {
     expect(v.extraEvents.filter((x) => x.code === "EXERCISE_NOT_COMPLETED")).toHaveLength(0);
   }, 60_000);
 
+  it.each(["compact", "modern"] as const)("%s avtomobili ham butun marshrutni o'tadi va server o'z o'lchamlari bilan tasdiqlaydi", (vehicle) => {
+    const spec = getVehicleSpec(vehicle);
+    const core = new SimCore(track, { mode: "EXAM", transmission: "AT", vehicle, penalties, failThreshold: 999, grossErrorEndsExam: false, durationMs: 25 * 60_000, speedLimitKmh: 40, seed: 7 });
+    expect(core.car.spec.id).toBe(vehicle);
+    expect(core.body.hl).toBeCloseTo(spec.length / 2);
+    start(core);
+    drive(core, track);
+    expect(core.engine.finished).toBe(true);
+    expect(core.engine.finishReason).toBe("Finish");
+    const v = verifyPracticalRun(track, payload(core), { mode: "EXAM", wallElapsedMs: core.t + 1000, speedLimitKmh: 40, vehicle: spec });
+    expect(v.fatal).toBeNull();
+    expect(exerciseList(track).filter((x) => !v.completed.has(x.module)).map((x) => x.code)).toEqual([]);
+  }, 60_000);
+
+  it("server noma'lum avtomobil turini standart (classic) deb qabul qiladi", () => {
+    expect(getVehicleSpec("tank").id).toBe("classic");
+    expect(getVehicleSpec(null).id).toBe("classic");
+  });
+
   it("server soxtalashtirilgan natijani rad etadi", () => {
     const core = new SimCore(track, { mode: "EXAM", transmission: "AT", penalties, failThreshold: 999, grossErrorEndsExam: false, durationMs: 25 * 60_000, speedLimitKmh: 40, seed: 1 });
     start(core);
@@ -185,5 +206,18 @@ describe("simulyatsiya + imtihon dvigateli + server tekshiruvi", () => {
     for (let i = 0; i < 300; i++) core.advance(1 / 60);
     expect(core.engine.events.some((e) => e.code === "OBSTACLE_COLLISION")).toBe(true);
     expect(dist(core.car, car.obb)).toBeGreaterThan(CAR.length / 2 + car.obb.hl - 0.3);
+  });
+});
+
+describe("chiziqni kesib o'tish (replay nuqtasi chiziq ustiga tushganda)", () => {
+  it("nuqta aynan chiziqda bo'lsa ham kesish bir marta sanaladi", async () => {
+    const { crossesLineForward } = await import("@/features/simulator/math");
+    const a = { x: -4, z: 50 };
+    const b = { x: 4, z: 50 };
+    const F = { x: 0, z: 1 };
+    expect(crossesLineForward({ x: 0, z: 49.61 }, { x: 0, z: 50 }, a, b, F)).toBe(true);
+    expect(crossesLineForward({ x: 0, z: 50 }, { x: 0, z: 50.39 }, a, b, F)).toBe(false);
+    expect(crossesLineForward({ x: 0, z: 50.39 }, { x: 0, z: 49.6 }, a, b, F)).toBe(false);
+    expect(crossesLineForward({ x: 9, z: 49 }, { x: 9, z: 51 }, a, b, F)).toBe(false);
   });
 });

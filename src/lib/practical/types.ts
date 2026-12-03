@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { TrackConfig } from "@/features/simulator/track/types";
 import type { PracticalExamSettings } from "@/config/exam";
+import type { VehicleId } from "@/features/simulator/vehicles";
 
 export type PracticalModeT = "TRAINING" | "EXERCISE" | "EXAM" | "FULL";
 
@@ -25,6 +26,7 @@ export interface PracticalSessionStart extends PracticalConfig {
   mode: PracticalModeT;
   exerciseCode: string | null;
   transmission: "AT" | "MT";
+  vehicle: VehicleId;
   seed: number;
   startedAt: string;
   serverNow: string;
@@ -71,6 +73,7 @@ export interface PracticalResultView {
   status: string;
   exerciseCode: string | null;
   transmission: string;
+  vehicle: VehicleId;
   startedAt: string;
   finishedAt: string | null;
   durationMs: number | null;

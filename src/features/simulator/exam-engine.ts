@@ -3,7 +3,7 @@
  * holat boshlanganda BIR MARTA qayd etiladi (har kadrda emas), vaqt va joyi bilan.
  * Sof TypeScript — renderer'dan mustaqil, unit testlar bilan tekshiriladi.
  */
-import { DEG, dist, segmentsIntersect, toLocal, type OBB, type V2, wrapAngle, obbCorners, pointInPolygon, fwd, rng } from "./math";
+import { DEG, dist, crossesLineForward, toLocal, type OBB, type V2, wrapAngle, obbCorners, pointInPolygon, fwd, rng } from "./math";
 import { onRoad, type BuiltTrack, type ModuleInstance } from "./track/builder";
 import { EXERCISE_TITLES, type ExerciseCode } from "./track/types";
 
@@ -271,9 +271,7 @@ export class ExamEngine {
     for (let j = this.current; j <= Math.min(last, this.current + 2); j++) {
       const m = mods[j];
       const [a, b] = m.exitLine;
-      if (!segmentsIntersect(p0, p1, a, b)) continue;
-      const F = fwd(m.exit.h);
-      if (F.x * move.x + F.z * move.z <= 0) continue;
+      if (!crossesLineForward(p0, p1, a, b, fwd(m.exit.h))) continue;
       // j-modul chiqishi kesib o'tildi
       for (let k = this.current; k <= j; k++) this.complete(k, car, k < j);
       this.current = j + 1;
