@@ -72,11 +72,11 @@ export function Cluster({ transmission }: { transmission: "AT" | "MT" }) {
         <ArrowBigLeft />
       </Ind>
       <div className="flex flex-col items-center">
-        <div className="font-[Manrope] text-4xl font-extrabold tabular-nums leading-none">{Math.round(kmh)}</div>
+        <div className="text-4xl font-extrabold tabular-nums leading-none">{Math.round(kmh)}</div>
         <div className="text-[10px] uppercase tracking-wider text-white/50">km/soat</div>
       </div>
       <div className="flex flex-col items-center gap-1">
-        <div className="grid h-10 min-w-10 place-items-center rounded-lg bg-white/10 px-2 font-[Manrope] text-2xl font-extrabold">{gear}</div>
+        <div className="grid h-10 min-w-10 place-items-center rounded-lg bg-white/10 px-2 text-2xl font-extrabold">{gear}</div>
         <div className="text-[10px] uppercase tracking-wider text-white/50">{transmission === "AT" ? "Avtomat" : "Mexanik"}</div>
       </div>
       <div className="flex w-28 flex-col gap-1.5 pb-1">
@@ -245,7 +245,7 @@ export function StopOverlay() {
     <AnimatePresence>
       {show && (
         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.08 }} className="pointer-events-none absolute inset-0 grid place-items-center">
-          <div className="grid size-40 place-items-center rounded-full border-[10px] border-white bg-[#EF4444] font-[Manrope] text-5xl font-black tracking-wider text-white shadow-2xl sm:size-52 sm:text-6xl">STOP</div>
+          <div className="grid size-40 place-items-center rounded-full border-[10px] border-white bg-[#EF4444] text-5xl font-black tracking-wider text-white shadow-2xl sm:size-52 sm:text-6xl">STOP</div>
         </motion.div>
       )}
     </AnimatePresence>
@@ -254,7 +254,7 @@ export function StopOverlay() {
 
 export function SpeedLimitBadge({ limit }: { limit: number }) {
   return (
-    <span className="pointer-events-auto grid size-11 place-items-center rounded-full border-[5px] border-[#d62828] bg-white font-[Manrope] text-sm font-extrabold text-[#111]" title={`Avtodromdagi tezlik chegarasi: ${limit} km/soat`}>
+    <span className="pointer-events-auto grid size-11 place-items-center rounded-full border-[5px] border-[#d62828] bg-white text-sm font-extrabold text-[#111]" title={`Avtodromdagi tezlik chegarasi: ${limit} km/soat`}>
       {limit}
     </span>
   );

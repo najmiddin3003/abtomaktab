@@ -72,7 +72,7 @@ export default async function PracticalResultPage({ params }: { params: Promise<
               </Badge>
             ) : (
               <Badge tone="danger" className="px-3 py-1 text-sm">
-                <XCircle className="size-4" /> {examMode ? "O'tmadi" : "Xatolar bor"}
+                <XCircle className="size-4" /> {examMode ? "O'tmadi" : v.exercises.some((e) => e.status === "SKIPPED") ? "Yakunlanmagan" : "Xatolar bor"}
               </Badge>
             )}
           </div>

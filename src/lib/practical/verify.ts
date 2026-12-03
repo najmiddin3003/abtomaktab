@@ -185,7 +185,7 @@ export function verifyPracticalRun(track: BuiltTrack, input: PracticalFinishInpu
 
   // Mijoz "bajarildi" degan, lekin replay tasdiqlamagan mashqlar
   for (const ex of input.exercises) {
-    if ((ex.status === "PASSED" || ex.status === "FAILED") && !res.completed.has(ex.module) && !res.skipped.has(ex.module))
+    if (ex.status === "PASSED" && !res.completed.has(ex.module) && !res.skipped.has(ex.module))
       res.issues.push(`${ex.code}: mashq bajarilgani harakat yozuvida tasdiqlanmadi`);
   }
   return res;

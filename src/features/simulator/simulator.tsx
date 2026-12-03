@@ -553,7 +553,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       {/* Pauza */}
       {paused && stage === "running" && (
         <Overlay>
-          <h2 className="font-[Manrope] text-xl font-bold">Pauza</h2>
+          <h2 className="text-xl font-bold">Pauza</h2>
           <p className="mt-1 text-sm text-white/60">Simulyatsiya vaqti to&apos;xtatildi.</p>
           <div className="mt-5 grid gap-4">
             <div className="grid gap-1.5">
@@ -671,7 +671,7 @@ function Briefing({ mode, exerciseCode, config, configError, onRetry, startError
       <div className="mt-4 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <div className="rounded-2xl border border-border bg-surface p-6">
           <Badge tone="warning">Mustaqil o&apos;quv simulyatori — rasmiy imtihon emas</Badge>
-          <h1 className="mt-3 font-[Manrope] text-2xl font-bold sm:text-3xl">
+          <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
             {MODE_TITLE[mode]}
             {mode === "EXERCISE" && exerciseCode && exerciseCode in EXERCISE_TITLES ? `: ${EXERCISE_TITLES[exerciseCode as keyof typeof EXERCISE_TITLES]}` : ""}
           </h1>
@@ -777,13 +777,14 @@ function FinishOverlay({ core, run, mode, submit, onRetrySubmit, onRestart, back
   const serverPassed = submit.state === "done" ? submit.passed : undefined;
   const passed = serverPassed !== undefined ? serverPassed : e.passed;
   const penalty = submit.state === "done" ? (submit.penaltyTotal ?? e.totalPenalty) : e.totalPenalty;
+  const exerciseIncomplete = mode === "EXERCISE" && e.finishReason !== "Mashq yakunlandi";
   const statusLabel = { PASSED: "Bajarildi", FAILED: "Xato bilan", SKIPPED: "Bajarilmadi", PENDING: "Boshlanmadi", ACTIVE: "Yakunlanmadi" } as const;
   return (
     <Overlay>
       <div className="flex items-start gap-3">
         {mode === "TRAINING" ? <CheckCircle2 className="mt-1 size-7 text-[#2563EB]" /> : passed ? <CheckCircle2 className="mt-1 size-7 text-[#22C55E]" /> : <XCircle className="mt-1 size-7 text-[#EF4444]" />}
         <div>
-          <h2 className="font-[Manrope] text-xl font-bold">{mode === "TRAINING" ? "Mashg'ulot yakunlandi" : passed ? (examMode ? "Imtihondan o'tdingiz" : "Mashq muvaffaqiyatli bajarildi") : examMode ? "Imtihondan o'tilmadi" : "Mashq xatolar bilan bajarildi"}</h2>
+          <h2 className="text-xl font-bold">{mode === "TRAINING" ? "Mashg'ulot yakunlandi" : passed ? (examMode ? "Imtihondan o'tdingiz" : "Mashq muvaffaqiyatli bajarildi") : examMode ? "Imtihondan o'tilmadi" : exerciseIncomplete ? "Mashq yakunlanmadi" : "Mashq xatolar bilan bajarildi"}</h2>
           <p className="mt-0.5 text-sm text-white/60">
             {e.finishReason} · {formatMs(core.t)} · {penalty} jarima balli
           </p>
