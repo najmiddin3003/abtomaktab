@@ -25,7 +25,7 @@ export const DEFAULT_TRACK: TrackConfig = {
     { type: "TURN", dir: "right", radius: 12, angle: 90 },
     { type: "ACCEL", length: 45, markerAt: 32, targetKmh: 30 },
     { type: "EMERGENCY", length: 40, minKmh: 20, triggerFrom: 10, triggerTo: 22 },
-    { type: "BOX", dir: "right", offset: 10, depth: 7.5 },
+    { type: "BOX", dir: "right", offset: 10, depth: 6.5 },
     { type: "FINISH", length: 22 },
   ],
 };

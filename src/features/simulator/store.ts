@@ -1,0 +1,96 @@
+"use client";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type { ExerciseResult, Notice, SimEvent, WorldState } from "./exam-engine";
+
+import { CAMERA_LABELS, type CameraMode, type Quality } from "./constants";
+
+export { CAMERA_LABELS };
+export type { CameraMode, Quality };
+
+/** Foydalanuvchi sozlamalari (brauzerda saqlanadi, profil sozlamalari bilan sinxronlanadi) */
+interface SimSettings {
+  quality: Quality;
+  volume: number;
+  muted: boolean;
+  voice: boolean;
+  transmission: "AT" | "MT";
+  showHints: boolean;
+  set: (p: Partial<Omit<SimSettings, "set">>) => void;
+}
+
+export const useSimSettings = create<SimSettings>()(
+  persist(
+    (set) => ({
+      quality: "medium",
+      volume: 80,
+      muted: false,
+      voice: true,
+      transmission: "AT",
+      showHints: true,
+      set: (p) => set(p),
+    }),
+    { name: "avtoexam-sim-settings" },
+  ),
+);
+
+/** HUD holati — simulyatsiya siklidan ~10 Hz chastotada yangilanadi */
+export interface HudState {
+  kmh: number;
+  rpm: number;
+  gear: string;
+  engineOn: boolean;
+  belt: boolean;
+  handbrake: boolean;
+  doorOpen: boolean;
+  signal: "left" | "right" | "hazard" | null;
+  blink: boolean;
+  lights: boolean;
+  wipers: boolean;
+  timeMs: number;
+  penalty: number;
+  currentExercise: string | null;
+  completed: number;
+  totalExercises: number;
+  camera: CameraMode;
+  events: SimEvent[];
+  exercises: ExerciseResult[];
+  world: WorldState | null;
+  car: { x: number; z: number; h: number };
+  lastNotice: (Notice & { id: number }) | null;
+  fps: number;
+  finished: boolean;
+  passed: boolean | null;
+  clutch: number;
+  set: (p: Partial<Omit<HudState, "set">>) => void;
+}
+
+export const useHud = create<HudState>()((set) => ({
+  kmh: 0,
+  rpm: 0,
+  gear: "P",
+  engineOn: false,
+  belt: false,
+  handbrake: true,
+  doorOpen: false,
+  signal: null,
+  blink: false,
+  lights: false,
+  wipers: false,
+  timeMs: 0,
+  penalty: 0,
+  currentExercise: null,
+  completed: 0,
+  totalExercises: 0,
+  camera: "first",
+  events: [],
+  exercises: [],
+  world: null,
+  car: { x: 0, z: 0, h: 0 },
+  lastNotice: null,
+  fps: 0,
+  finished: false,
+  passed: null,
+  clutch: 0,
+  set: (p) => set(p),
+}));
