@@ -67,6 +67,16 @@ B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'qu
 - Avtodromlar: JSON konfiguratsiya sxema va haqiqiy qurish orqali tekshiriladi. O'zgarganda versiya oshadi.
 - Foydalanuvchilar va rollar, xabarlar, audit jurnali (kim, qachon, nima — oldin/keyin).
 
+## Skrinshotlar
+
+Simulyatordagi o'quv avtomobili (protsedural model, real brend nusxasi emas):
+
+| Erkin kamera | Haydovchi o'rni | Yuqoridan |
+|---|---|---|
+| ![Erkin kamera](docs/screenshots/8-free-side.jpg) | ![Haydovchi o'rni](docs/screenshots/1-first.jpg) | ![Yuqoridan](docs/screenshots/3-top.jpg) |
+
+Boshqa kameralar: `docs/screenshots/`.
+
 ## Texnologiyalar
 
 - **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Framer Motion, Lucide, Recharts, Radix UI.
