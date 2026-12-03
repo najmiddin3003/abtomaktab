@@ -17,7 +17,8 @@
     "postinstall": "prisma generate",
     "db:push": "prisma db push && tsx prisma/indexes.ts",
     "db:setup": "npm run db:push && npm run db:seed",
-    "db:mongo": "docker run -d --name avtoexam-mongo -p 27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all && sleep 5 && docker exec avtoexam-mongo mongosh --quiet --eval \"rs.initiate({_id:\\\"rs0\\\",members:[{_id:0,host:\\\"localhost:27017\\\"}]})\""
+    "db:mongo": "docker run -d --name avtoexam-mongo -p 27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all && sleep 5 && docker exec avtoexam-mongo mongosh --quiet --eval \"rs.initiate({_id:\\\"rs0\\\",members:[{_id:0,host:\\\"localhost:27017\\\"}]})\"",
+    "vercel-build": "bash scripts/vercel-build.sh"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
