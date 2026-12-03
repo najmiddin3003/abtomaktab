@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardDescription } from "@/components/ui/card";
 import { Field, Input, Notice } from "@/components/ui/misc";
 import { api, FetchError } from "@/lib/fetcher";
 
@@ -46,7 +46,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     <div className="mx-auto max-w-md">
       <Card>
         <CardHeader>
-          <CardTitle className="text-xl">{mode === "login" ? "Tizimga kirish" : "Ro'yxatdan o'tish"}</CardTitle>
+          <h1 className="text-xl font-semibold leading-tight">{mode === "login" ? "Tizimga kirish" : "Ro'yxatdan o'tish"}</h1>
           <CardDescription>
             {mode === "login"
               ? "Mehmon sifatida ishlagan natijalaringiz akkauntingizga avtomatik ko'chiriladi."

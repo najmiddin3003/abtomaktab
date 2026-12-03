@@ -68,11 +68,11 @@ export function Label({ className, ...p }: LabelHTMLAttributes<HTMLLabelElement>
 
 export function Field({ label, hint, error, children, className }: { label: string; hint?: string; error?: string; children: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <label className={cn("flex flex-col gap-1.5", className)}>
       <span className="text-sm font-medium">{label}</span>
       {children}
       {error ? <span className="text-xs text-danger">{error}</span> : hint ? <span className="text-xs text-muted">{hint}</span> : null}
-    </div>
+    </label>
   );
 }
 
