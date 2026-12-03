@@ -55,6 +55,15 @@ async function readSession(): Promise<{ user: SessionUser; sessionId: string } |
   };
 }
 
+/** Joriy sessiya identifikatori (parol almashtirilganda boshqa sessiyalarni yopish uchun) */
+export async function getSessionId(): Promise<string | null> {
+  try {
+    return (await readSession())?.sessionId ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Joriy foydalanuvchi (mehmon ham bo'lishi mumkin). Server komponentlarda va API'da ishlaydi. */
 export async function getCurrentUser(): Promise<SessionUser | null> {
   try {

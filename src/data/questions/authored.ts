@@ -6,7 +6,7 @@
  */
 import type { SeedQuestion } from "./types";
 
-const R = {
+export const RULE_REFS = {
   intersect: "YHQ: «Chorrahalardan o'tish» bo'limi",
   lights: "YHQ: «Svetofor va tartibga soluvchining ishoralari» bo'limi",
   regulator: "YHQ: «Svetofor va tartibga soluvchining ishoralari» bo'limi (tartibga soluvchi)",
@@ -30,6 +30,7 @@ const R = {
   firstAid: "Birinchi yordam ko'rsatish bo'yicha umumiy tavsiyalar (o'quv materiali)",
   safe: "Xavfsiz haydash bo'yicha o'quv materiali",
 };
+const R = RULE_REFS;
 
 export const AUTHORED: SeedQuestion[] = [
   // ========================= CHORRAHALAR =========================
