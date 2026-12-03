@@ -73,6 +73,8 @@ export interface SceneSpec {
   centerLine?: "dashed" | "solid" | "double" | "none";
   centerLineV?: "dashed" | "solid" | "double" | "none";
   crosswalks?: Arm[];
+  /** To'g'ri yo'l sahnasida piyodalar o'tish joyining x koordinatasi */
+  crosswalkX?: number;
   stopLines?: Arm[];
   /** Asosiy yo'l: "H" — gorizontal, "V" — vertikal (chizmada qalinroq chegara bilan ko'rsatiladi) */
   mainRoad?: "H" | "V" | null;

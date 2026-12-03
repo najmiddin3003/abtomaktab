@@ -398,6 +398,11 @@ export const RoadScene = memo(function RoadScene({ spec, animate: animateProp, c
     }
     markings.push(<g key={`cw${arm}`}>{stripes}</g>);
   }
+  if (spec.layout === "straight" && spec.crosswalkX !== undefined) {
+    const stripes: ReactNode[] = [];
+    for (let s = -hwH + 3; s < hwH - 4; s += 10) stripes.push(<rect key={`sx${s}`} x={spec.crosswalkX - 13} y={CY + s} width={26} height={6} fill={C.line} />);
+    markings.push(<g key="cwx">{stripes}</g>);
+  }
   // To'xtash chiziqlari
   for (const arm of spec.stopLines ?? []) {
     const cw = spec.crosswalks?.includes(arm) ? 40 : 6;
