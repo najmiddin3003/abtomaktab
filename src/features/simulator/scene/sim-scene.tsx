@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Sky } from "@react-three/drei";
 import * as THREE from "three";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { SimCore } from "../sim-core";
 import type { CameraMode, Quality } from "../store";
 import type { BuiltTrack } from "../track/builder";
@@ -28,7 +29,8 @@ function CameraRig({ visualRef, mode, head }: { visualRef: React.RefObject<CarVi
   const carObj = useMemo(() => new THREE.Object3D(), []);
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, "YXZ"), look: new THREE.Vector3() }), []);
   const smooth = useRef<THREE.Vector3 | null>(null);
-  const orbitTarget = useRef<THREE.Vector3>(new THREE.Vector3());
+  const controls = useRef<OrbitControlsImpl>(null);
+  const freeReady = useRef(false);
 
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
@@ -37,11 +39,8 @@ function CameraRig({ visualRef, mode, head }: { visualRef: React.RefObject<CarVi
     cam.updateProjectionMatrix();
     cam.up.set(0, 1, 0);
     smooth.current = null;
-    if (mode === "free") {
-      const v = visualRef.current;
-      cam.position.set(v.x - Math.sin(v.h) * 12, 8, v.z - Math.cos(v.h) * 12);
-    }
-  }, [mode, camera, visualRef]);
+    freeReady.current = false;
+  }, [mode, camera]);
 
   useFrame((_, dt) => {
     const v = visualRef.current;
@@ -72,10 +71,18 @@ function CameraRig({ visualRef, mode, head }: { visualRef: React.RefObject<CarVi
         break;
       }
       case "free": {
-        // OrbitControls nishoni avtomobilga ergashadi
-        const prev = orbitTarget.current.clone();
-        orbitTarget.current.set(v.x, v.y + 0.8, v.z);
-        cam.position.add(orbitTarget.current.clone().sub(prev));
+        // OrbitControls nishoni avtomobilga ergashadi; kamera nishon bilan birga siljiydi (burchak saqlanadi)
+        const ctl = controls.current;
+        if (!ctl) break;
+        tmp.look.set(v.x, v.y + 0.8, v.z);
+        if (!freeReady.current) {
+          cam.position.set(v.x - Math.sin(v.h + 0.6) * 9, v.y + 4.5, v.z - Math.cos(v.h + 0.6) * 9);
+          freeReady.current = true;
+        } else {
+          cam.position.add(tmp.v.copy(tmp.look).sub(ctl.target));
+        }
+        ctl.target.copy(tmp.look);
+        ctl.update();
         break;
       }
       default: {
@@ -89,7 +96,7 @@ function CameraRig({ visualRef, mode, head }: { visualRef: React.RefObject<CarVi
     }
   });
 
-  if (mode === "free") return <OrbitControls makeDefault target={orbitTarget.current} enablePan={false} minDistance={4} maxDistance={80} maxPolarAngle={Math.PI / 2 - 0.05} />;
+  if (mode === "free") return <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={4} maxDistance={80} maxPolarAngle={Math.PI / 2 - 0.05} />;
   return null;
 }
 
