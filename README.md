@@ -112,6 +112,20 @@ npm run build && npm start      # production
 
 Ovozli xabarlarni qayta yaratish (ixtiyoriy, `espeak-ng` va `ffmpeg` kerak): `npm run voice:generate`.
 
+## Vercel'ga joylash
+
+1. **MongoDB Atlas** (bepul M0 klaster): Database Access — foydalanuvchi yarating; Network Access — `0.0.0.0/0` (Vercel funksiyalarining IP manzillari o'zgaruvchan). Ulanish satriga baza nomini qo'shing:
+   `mongodb+srv://USER:PAROL@cluster0.xxxxx.mongodb.net/avtoexam?retryWrites=true&w=majority`
+2. **vercel.com/new** → GitHub repozitoriyasini import qiling (framework: Next.js, sozlamalar avtomatik).
+3. Deploy'dan oldin **Environment Variables** bo'limiga qo'shing:
+   - `DATABASE_URL` — Atlas ulanish satri
+   - `AUTH_SECRET` — kamida 32 belgili tasodifiy satr (`openssl rand -base64 48`)
+   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` — birinchi administrator (faqat mavjud bo'lmasa yaratiladi)
+   - `APP_URL` — sayt manzili, masalan `https://avtoexam.vercel.app`
+4. Deploy. Build vaqtida `vercel-build` skripti sxemani bazaga qo'llaydi, indekslarni yaratadi va boshlang'ich ma'lumotlarni yozadi (idempotent: mavjud savollar, tasdiqlash holati va admin paroli o'zgarmaydi), so'ng `next build` ishlaydi. `DATABASE_URL` yoki `AUTH_SECRET` bo'lmasa build tushunarli xabar bilan to'xtaydi.
+
+Vercel cheklovlari: so'rov tanasi ko'pi bilan 4,5 MB (katta importni bo'lib yuklang); so'rovlar chegarasi (rate limit) har bir funksiya nusxasi xotirasida saqlanadi.
+
 ## Muhit o'zgaruvchilari
 
 | O'zgaruvchi | Vazifasi |

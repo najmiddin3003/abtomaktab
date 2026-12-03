@@ -85,7 +85,7 @@ export async function createSession(userId: string, role: Role) {
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && (process.env.APP_URL ?? "").startsWith("https"),
+    secure: process.env.NODE_ENV === "production" && ((process.env.APP_URL ?? "").startsWith("https") || process.env.VERCEL === "1"),
     path: "/",
     expires: expiresAt,
   });
