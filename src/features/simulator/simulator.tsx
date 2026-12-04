@@ -17,7 +17,8 @@ import type { WorldState } from "./exam-engine";
 import { CAMERA_LABELS, useHud, useSimSettings, type CameraMode, type Quality } from "./store";
 import { buildTrack, exerciseList, type BuiltTrack } from "./track/builder";
 import { EXERCISE_TITLES } from "./track/types";
-import { createCarVisual, type CarVisual } from "./scene/car-model";
+import { createCarVisual, preloadCarModel, type CarVisual } from "./scene/car-model";
+import { CAR_MODEL_CREDIT } from "./credits";
 import { SimScene, type HeadLook } from "./scene/sim-scene";
 import { DEFAULT_VEHICLE, getVehicleSpec, isVehicleId, VEHICLE_IDS, VEHICLES, type VehicleId } from "./vehicles";
 import { CameraBadge, Cluster, ExercisePanel, Feed, FpsBadge, Minimap, SpeedLimitBadge, StopOverlay, type FeedItem } from "./ui/hud";
@@ -91,6 +92,8 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
     const c = document.createElement("canvas");
     setWebgl(!!(c.getContext("webgl2") || c.getContext("webgl")));
     setTouch(window.matchMedia("(pointer: coarse)").matches);
+    // 3D avtomobil modeli brifing vaqtida oldindan yuklanadi (yuklanmasa protsedural model ishlatiladi)
+    preloadCarModel();
   }, []);
 
   const loadConfig = useCallback(async () => {
@@ -892,7 +895,18 @@ function VehiclePicker({ value, onChange }: { value: VehicleId; onChange: (v: Ve
           );
         })}
       </div>
-      <p className="text-xs text-muted">{cur.summary} Rang: {cur.body.colorName}. Hech qaysi real avtomobil yoki brendning nusxasi emas.</p>
+      <p className="text-xs text-muted">{cur.summary} Rang: {cur.body.colorName}. Logotipsiz umumiy sedan — hech qaysi real avtomobil yoki brendning nusxasi emas.</p>
+      <p className="text-[11px] text-muted/80">
+        3D model:{" "}
+        <a href={CAR_MODEL_CREDIT.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-fg">
+          «{CAR_MODEL_CREDIT.title}»
+        </a>{" "}
+        — {CAR_MODEL_CREDIT.author},{" "}
+        <a href={CAR_MODEL_CREDIT.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-fg">
+          {CAR_MODEL_CREDIT.license}
+        </a>
+        . O&apos;lchamlari moslashtirilgan.
+      </p>
     </fieldset>
   );
 }

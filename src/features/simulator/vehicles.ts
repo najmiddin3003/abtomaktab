@@ -2,8 +2,10 @@
  * O'quv avtomobillari katalogi (sof ma'lumot — server va brauzer uchun umumiy).
  *
  * Bu modellar O'zbekistonda avtomaktablarda keng tarqalgan B/C-sinf sedanlarga o'lchamlari bo'yicha
- * YAQIN, lekin hech qaysi real avtomobil yoki brendning nusxasi EMAS: nomi, logotipi va dizayni
- * original. Fizika qiymatlari ta'lim simulyatori uchun soddalashtirilgan.
+ * YAQIN, lekin hech qaysi real avtomobil yoki brendning nusxasi EMAS: nomlari original, logotip yo'q.
+ * Ko'rinishi — logotipsiz umumiy sedan 3D modeli (CC BY 4.0, muallifi: credits.ts), har bir turning
+ * o'lchamlariga moslashtiriladi; model yuklanmasa, quyidagi profil bo'yicha protsedural kuzov chiziladi.
+ * Fizika qiymatlari ta'lim simulyatori uchun soddalashtirilgan.
  *
  * Koordinatalar: avtomobil markazi (o'qlar o'rtasi) — boshlang'ich nuqta, +z — oldinga, +y — yuqoriga.
  * Kuzov profili [z, y] nuqtalari yon tomondan ko'rinishni tasvirlaydi.
@@ -104,7 +106,7 @@ export const VEHICLES: Record<VehicleId, VehicleSpec> = {
     ...COMMON,
     id: "compact",
     name: "Ixcham sedan",
-    summary: "Kalta va yengil, yumaloq shakl — tor joyda boshqarish oson.",
+    summary: "Kalta va yengil, qisqa baza — tor joyda boshqarish oson.",
     mass: 1150,
     length: 4.31,
     width: 1.71,
@@ -145,7 +147,7 @@ export const VEHICLES: Record<VehicleId, VehicleSpec> = {
     ...COMMON,
     id: "classic",
     name: "Klassik sedan",
-    summary: "Tik oynalar, keng salon va uzun yukxona — avtomaktablarda eng ko'p uchraydigan turdagi sedan.",
+    summary: "Keng salon va uzun yukxona — avtomaktablarda eng ko'p uchraydigan turdagi sedan.",
     mass: 1190,
     length: 4.48,
     width: 1.735,
@@ -186,7 +188,7 @@ export const VEHICLES: Record<VehicleId, VehicleSpec> = {
     ...COMMON,
     id: "modern",
     name: "Zamonaviy sedan",
-    summary: "Qiya tom, baland yon chiziq va turbo dvigatel — tezlanishi kuchliroq.",
+    summary: "Keng kuzov va turbo dvigatel — tezlanishi kuchliroq.",
     mass: 1130,
     length: 4.47,
     width: 1.73,

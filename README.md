@@ -21,11 +21,12 @@ B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'qu
 - YHQ kutubxonasi: bo'limlar bo'yicha o'z so'zlarimiz bilan yozilgan konspektlar va lex.uz ga havolalar.
 
 **3D amaliyot** (three.js / React Three Fiber / Rapier)
-- Protsedurali avtomobil:
-  - salon, rul va pedallar
-  - qo'l tormozi, uzatmalar dastagi
-  - jonli oynalar (chap, o'ng, salon)
-  - eshik, dvorniklar, burilish chiroqlari
+- Realistik 3D avtomobil: logotipsiz umumiy sedan modeli ([mualliflik](#3d-model-mualliflik-va-litsenziya), CC BY 4.0). U har bir o'quv sedanining o'lchamlariga moslashtiriladi:
+  - g'ildiraklar fizikadagi nuqtalarda, har biri alohida aylanadi; old g'ildiraklar Akkerman burchagi bilan buriladi
+  - salon (torpedo, rul, o'rindiqlar, eshik panellari) modelning o'zidan; pedallar, qo'l tormozi, uzatmalar dastagi va jonli priborlar qo'shilgan
+  - jonli oynalar (chap, o'ng, salon) va haydovchi kamerasi model kabinasiga mos joylashadi
+  - rul, eshik, dvorniklar, faralar, stop, orqaga yurish va burilish chiroqlari ishlaydi
+  - model yuklanmasa (tarmoq, eski brauzer), kod bilan chiziladigan protsedural avtomobilga avtomatik qaytiladi
 - 7 kamera rejimi: haydovchi o'rni, orqadan, yuqoridan, erkin, chap oyna, o'ng oyna, salon oynasi.
 - Avtomat (AT) va mexanik (MT) uzatmalar qutisi.
 - Avtodromda 12 ta mashq: estakada, parallel to'xtash, garaj, svetofor, temir yo'l kesishmasi va boshqalar. Avtodrom konfiguratsiyasi alohida faylda (`src/features/simulator/track/default-track.ts`) va admin paneldan tahrirlanadi.
@@ -72,10 +73,11 @@ B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'qu
 
 ## Skrinshotlar
 
-Simulyatorda uchta o'quv sedani bor. Ular O'zbekiston avtomaktablarida keng tarqalgan B/C-sinf sedanlarga o'lchamlari bo'yicha yaqin, lekin hech qaysi real avtomobil yoki brendning nusxasi emas: nomi, logotipi va kuzov shakli original. Kuzov kod bilan, `src/features/simulator/vehicles.ts` dagi profil nuqtalaridan quriladi.
+Simulyatorda uchta o'quv sedani bor. Ular O'zbekiston avtomaktablarida keng tarqalgan B/C-sinf sedanlarga o'lchamlari bo'yicha yaqin, lekin hech qaysi real avtomobil yoki brendning nusxasi emas: nomlari original, logotip va brend belgilari yo'q. Uchalasi ham bitta umumiy sedan 3D modelidan foydalanadi (`public/models/sedan.glb`); u har bir turning bazasi, koleyasi, kengligi va g'ildirak radiusiga moslab masshtablanadi (`src/features/simulator/scene/car-fit.ts`), rangi `src/features/simulator/vehicles.ts` dan olinadi.
 
 | | Ixcham sedan | Klassik sedan | Zamonaviy sedan |
 |---|---|---|---|
+| Oldidan | ![Ixcham sedan oldidan](docs/screenshots/vehicle-compact-front.jpg) | ![Klassik sedan oldidan](docs/screenshots/vehicle-classic-front.jpg) | ![Zamonaviy sedan oldidan](docs/screenshots/vehicle-modern-front.jpg) |
 | Yon tomondan | ![Ixcham sedan](docs/screenshots/vehicle-compact-side.jpg) | ![Klassik sedan](docs/screenshots/vehicle-classic-side.jpg) | ![Zamonaviy sedan](docs/screenshots/vehicle-modern-side.jpg) |
 | Orqadan | ![Ixcham sedan orqadan](docs/screenshots/vehicle-compact-rear.jpg) | ![Klassik sedan orqadan](docs/screenshots/vehicle-classic-rear.jpg) | ![Zamonaviy sedan orqadan](docs/screenshots/vehicle-modern-rear.jpg) |
 | Uzunlik / baza | 4,31 m / 2,48 m | 4,48 m / 2,62 m | 4,47 m / 2,60 m |
@@ -84,6 +86,26 @@ Simulyatorda uchta o'quv sedani bor. Ular O'zbekiston avtomaktablarida keng tarq
 Haydovchi o'rnidan ko'rinish: ![Haydovchi o'rni](docs/screenshots/driver-view.jpg)
 
 Avtomobil brifing ekranida tanlanadi. Tanlov sessiya bilan birga serverda saqlanadi. Server natijani tekshirganda (masalan, FINISH maydonida to'xtashni) shu avtomobilning o'lchamlaridan foydalanadi. Natija sahifasi va PDF'da ham avtomobil nomi ko'rsatiladi.
+
+## 3D model: mualliflik va litsenziya
+
+Avtomobilning 3D modeli — **«[Generic Sedan Car](https://sketchfab.com/3d-models/generic-sedan-car-58c33766470d46e7b2aed542650494e5)»**, muallifi **[MMC Works (Márcio Meireles)](https://sketchfab.com/mmcworks)**, litsenziya: **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**. Model Sketchfab'dan olingan.
+
+**O'zgartirilgan:** o'lchamlari uchta o'quv sedaniga moslashtirildi, rangi almashtirildi, dvigatel va osma qismlari olib tashlandi, shina yon devoridagi yozuvlar va salondagi ekran rasmi tozalandi, chiroqlar va g'ildiraklar animatsiya uchun ajratildi, teksturalar siqildi. Modelda logotip va brend belgilari yo'q.
+
+Xuddi shu ma'lumot saytda ham ko'rsatiladi: `/practical` sahifasidagi «Avtomobil 3D modeli» kartasida va simulyator brifingida (manba: `src/features/simulator/credits.ts`). Mualliflik va litsenziya GLB faylining o'zida ham yozilgan (`asset.extras`).
+
+**Modelni qayta tayyorlash.** `public/models/sedan.glb` quyidagi skript bilan olingan:
+
+```bash
+# 1) Asl GLB'ni Sketchfab'dan yuklab oling (kalit faqat muhit o'zgaruvchisida — kodga va gitga yozilmaydi):
+#    GET https://api.sketchfab.com/v3/models/58c33766470d46e7b2aed542650494e5/download
+#    sarlavha: Authorization: Token $SKETCHFAB_API_TOKEN  →  javobdagi glb.url dan faylni yuklang
+# 2) Qayta ishlash:
+npx tsx scripts/prepare-car-model.mts <asl-model.glb> public/models/sedan.glb
+```
+
+Skript: kerakmas qismlarni olib tashlaydi, g'ildiraklar, rul, eshik va dvorniklar uchun aylanish nuqtalarini (pivot) yaratadi, chiroq materiallarini ajratadi, shina yozuvlarini va salon ekranini tozalaydi, kabina o'lchamlarini (`scene.extras.car`) yozadi, so'ng gltf-transform bilan siqadi (meshopt + WebP). Natija ~1,5 MB.
 
 ## Texnologiyalar
 
@@ -210,9 +232,9 @@ To'liq sxema: `prisma/schema.prisma`.
 
 ```bash
 npm run typecheck
-npm test                 # Vitest: 47 ta test
+npm test                 # Vitest: 68 ta test
 npm run build
-npm run test:e2e         # Playwright: 29 ta test (production server 3100-portda avtomatik ishga tushadi)
+npm run test:e2e         # Playwright: 32 ta test (production server 3100-portda avtomatik ishga tushadi)
 ```
 
 **Unit testlar** quyidagilarni qamraydi:
@@ -220,6 +242,7 @@ npm run test:e2e         # Playwright: 29 ta test (production server 3100-portda
 - CSV o'quvchi va formula injection himoyasi, Zod sxemalari.
 - Savollar va belgilar yaxlitligi.
 - Avtomobil fizikasi va avtodrom qurilishi.
+- 3D model: hajmi (≤ 5 MB), siqish formatlari, kerakli tugunlar, logotip yo'qligi, CC BY ma'lumoti va har bir avtomobil o'lchamlariga moslash (g'ildirak — arka, kamera, oynalar).
 - Simulyatsiya: avtopilot butun marshrutni o'tadi va server tekshiruvi buni tasdiqlaydi.
 - Soxtalashtirish urinishlarini rad etish: vaqt, teleport, yolg'on "bajarildi", yashirilgan kamar xatosi.
 
@@ -230,6 +253,7 @@ npm run test:e2e         # Playwright: 29 ta test (production server 3100-portda
 - Administrator kirishi va barcha bo'limlar.
 - Mehmon uchun admin himoyasi.
 - 3D simulyatorni ishga tushirish va mobil ko'rinish.
+- Avtomobil GLB modelining yuklanishi va u yuklanmasa protsedural modelga qaytish; brifing va `/practical` dagi mualliflik havolalari.
 
 GPU bo'lmagan muhitda Chromium WebGL'ni dasturiy renderer bilan ishlatadi (`playwright.config.ts`).
 
@@ -250,6 +274,8 @@ src/app/(focus)/       imtihon va simulyator (to'liq ekran)
 src/app/api/           REST API (auth, exams, practice, practical, full-exam, results, profile, admin, media)
 src/features/          UI modullari (theory, simulator, practical, stats, admin, profile, signs)
 src/features/simulator/ fizika, imtihon dvigateli, avtodrom quruvchisi, 3D sahna, HUD
+public/models/         avtomobil 3D modeli (sedan.glb, CC BY 4.0)
+scripts/               ovoz fayllari va 3D modelni tayyorlash skriptlari
 src/lib/               server servislari (auth, theory, practical/verify, stats, pdf, admin, audit)
 src/data/              savollar, belgilar, mavzular, YHQ konspektlari
 tests/unit, tests/e2e  Vitest va Playwright

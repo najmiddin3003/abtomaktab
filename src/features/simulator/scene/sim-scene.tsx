@@ -7,7 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { SimCore } from "../sim-core";
 import type { CameraMode, Quality } from "../store";
 import type { BuiltTrack } from "../track/builder";
-import { CarModel, carLayout, type CarVisual } from "./car-model";
+import { CarModel, carLayout, type CarLayout, type CarVisual } from "./car-model";
 import type { VehicleSpec } from "../vehicles";
 import { TrackMesh } from "./track-mesh";
 import { Props, type WorldRef } from "./props";
@@ -25,8 +25,8 @@ function carObject(o: THREE.Object3D, v: CarVisual) {
   o.updateMatrixWorld(true);
 }
 
-function CameraRig({ visualRef, mode, head, vehicle }: { visualRef: React.RefObject<CarVisual>; mode: CameraMode; head: React.RefObject<HeadLook>; vehicle: VehicleSpec }) {
-  const layout = carLayout(vehicle);
+/** Kamera haydovchi ko'zi va oynalar nuqtalarini joriy modeldan (GLB yoki protsedural) oladi — layoutRef har kadrda o'qiladi */
+function CameraRig({ visualRef, mode, head, layoutRef }: { visualRef: React.RefObject<CarVisual>; mode: CameraMode; head: React.RefObject<HeadLook>; layoutRef: React.RefObject<CarLayout> }) {
   const { camera } = useThree();
   const carObj = useMemo(() => new THREE.Object3D(), []);
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, "YXZ"), look: new THREE.Vector3() }), []);
@@ -48,6 +48,7 @@ function CameraRig({ visualRef, mode, head, vehicle }: { visualRef: React.RefObj
     const v = visualRef.current;
     if (!v) return;
     carObject(carObj, v);
+    const layout = layoutRef.current;
     const cam = camera;
     switch (mode) {
       case "first": {
@@ -202,6 +203,7 @@ export function SimScene({
 }) {
   const mirrorsActive = useRef(true);
   mirrorsActive.current = camera === "first" || camera === "third";
+  const layoutRef = useRef<CarLayout>(carLayout(vehicle));
   const b = track.bounds;
   return (
     <>
@@ -215,8 +217,8 @@ export function SimScene({
       <TrackMesh track={track} quality={quality} />
       <Props track={track} worldRef={worldRef} quality={quality} />
       <PhysicsWorld track={track} coreRef={coreRef} paused={paused} vehicle={vehicle} />
-      <CarModel carRef={visualRef} spec={vehicle} quality={quality} mirrorsActive={mirrorsActive} />
-      <CameraRig visualRef={visualRef} mode={camera} head={head} vehicle={vehicle} />
+      <CarModel carRef={visualRef} spec={vehicle} quality={quality} mirrorsActive={mirrorsActive} layoutRef={layoutRef} inside={camera === "first"} />
+      <CameraRig visualRef={visualRef} mode={camera} head={head} layoutRef={layoutRef} />
       {/* Uzoqdagi tog'lar silueti — sahna chegarasi */}
       <mesh position={[(b.minX + b.maxX) / 2, -0.04, (b.minZ + b.maxZ) / 2]} rotation-x={-Math.PI / 2}>
         <ringGeometry args={[600, 1400, 48]} />

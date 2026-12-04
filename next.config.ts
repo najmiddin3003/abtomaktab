@@ -10,7 +10,8 @@ const csp = [
   "img-src 'self' data: blob:",
   "media-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self'${isProd ? "" : " ws: wss:"}`,
+  // blob: — GLB ichidagi teksturalar (three.js ImageBitmapLoader ularni fetch() bilan o'qiydi)
+  `connect-src 'self' blob:${isProd ? "" : " ws: wss:"}`,
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -40,6 +41,11 @@ const nextConfig: NextConfig = {
       {
         source: "/audio/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        // 3D model nomi xeshsiz: bir kun keshlanadi, keyin fonda yangilanadi
+        source: "/models/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       },
     ];
   },

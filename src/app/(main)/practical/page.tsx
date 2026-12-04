@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Camera, CarFront, Gauge, Keyboard, ListChecks, Monitor, PlayCircle, Smartphone } from "lucide-react";
+import { Box, Camera, CarFront, Gauge, Keyboard, ListChecks, Monitor, PlayCircle, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Kbd, Notice, PageHeader } from "@/components/ui/misc";
 import { getCurrentUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { CAMERA_LABELS } from "@/features/simulator/constants";
+import { CAR_MODEL_CREDIT } from "@/features/simulator/credits";
 import { CONTROLS_HELP } from "@/features/simulator/input";
 import { RecentPracticalList } from "@/features/practical/recent-sessions";
 
@@ -73,6 +74,27 @@ export default async function PracticalPage() {
                 <Smartphone className="mt-0.5 size-4 shrink-0" /> Planshet va telefonda ekrandagi rul va pedallar paydo bo&apos;ladi (gorizontal holat tavsiya etiladi).
               </li>
             </ul>
+          </Card>
+          <Card className="p-6 text-sm" id="model-credits">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <Box className="size-5 text-primary" /> Avtomobil 3D modeli
+            </h2>
+            <p className="mt-3 text-muted">
+              «
+              <a href={CAR_MODEL_CREDIT.url} target="_blank" rel="noopener noreferrer" className="text-fg underline underline-offset-2">
+                {CAR_MODEL_CREDIT.title}
+              </a>
+              » — muallifi{" "}
+              <a href={CAR_MODEL_CREDIT.authorUrl} target="_blank" rel="noopener noreferrer" className="text-fg underline underline-offset-2">
+                {CAR_MODEL_CREDIT.author}
+              </a>
+              , litsenziya:{" "}
+              <a href={CAR_MODEL_CREDIT.licenseUrl} target="_blank" rel="noopener noreferrer license" className="text-fg underline underline-offset-2">
+                {CAR_MODEL_CREDIT.license}
+              </a>
+              .
+            </p>
+            <p className="mt-2 text-muted">{CAR_MODEL_CREDIT.changes} Logotip va brend belgilari yo&apos;q.</p>
           </Card>
         </div>
       </div>
