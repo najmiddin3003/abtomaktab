@@ -13,3 +13,6 @@ playwright-report
 test-results
 .DS_Store
 *.log
+
+# graphify bilim grafi (har sessiyada `graphify update .` bilan qayta quriladi)
+graphify-out/

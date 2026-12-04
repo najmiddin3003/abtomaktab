@@ -15,3 +15,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Kod xaritasi (graphify)
+
+Token tejash uchun kod bo'yicha savollarda avval graphify grafidan foydalaning, butun fayllarni o'qishdan oldin.
+
+- Graf yo'q bo'lsa (`graphify-out/graph.json`), quring — LLM ishlatmaydi, ~10 soniya:
+  `python3 -c "import graphify" 2>/dev/null || pip install -q graphifyy==0.9.126 --break-system-packages; graphify update .`
+- So'rovlar: `graphify query "<savol>" --budget 1500`, `graphify explain "<Belgi>"`, `graphify path "A" "B"`, `graphify affected "<Belgi>"`.
+- Umumiy tuzilma: `graphify-out/GRAPH_REPORT.md`.
+- Kod o'zgargandan keyin: `graphify update .`. `graphify-out/` gitga qo'shilmaydi.
+- Grafda topilganni tahrirlashdan oldin tegishli fayl qismini baribir o'qing — graf faqat yo'l ko'rsatadi.
+- `/graphify` to'liq rejimi hujjat va rasmlar uchun subagentlar ishga tushiradi va token sarflaydi; kod uchun `graphify update .` yetarli.
