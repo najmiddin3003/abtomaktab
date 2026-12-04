@@ -125,7 +125,14 @@ describe("simulyatsiya + imtihon dvigateli + server tekshiruvi", () => {
     expect(codes).toContain("HILL_STOP_ZONE_MISSED");
     expect(codes).toContain("PARKING_NOT_IN_ZONE");
     expect(codes).not.toContain("SEATBELT_NOT_FASTENED");
-    expect(e.totalPenalty).toBeGreaterThanOrEqual(6);
+    expect(e.totalPenalty).toBe(e.events.reduce((t, ev) => t + ev.points, 0));
+    expect(e.totalPenalty).toBeGreaterThanOrEqual(40);
+    // Har bir xato bildirishnomasi aniq qoida, nom va ballni olib yuradi (ovozli xabar uchun)
+    const errs = core.drain().notices.filter((n) => n.kind === "error");
+    expect(errs.map((n) => n.violation?.code)).toEqual(e.events.map((ev) => ev.code));
+    const hill = errs.find((n) => n.violation?.code === "HILL_STOP_ZONE_MISSED");
+    expect(hill?.violation).toMatchObject({ title: "Estakadada to'xtash zonasida to'xtalmadi", points: 20, severity: "MEDIUM" });
+    expect(hill?.text).toContain("+20 ball");
     console.info("avtopilot:", Math.round(core.t / 1000), "s;", codes.join(", "));
 
     const input = payload(core);

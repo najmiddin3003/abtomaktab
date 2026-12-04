@@ -27,11 +27,11 @@ export const DEFAULT_THEORY_EXAM: TheoryExamSettings = {
   balanceByCategory: true,
 };
 
-/** Amaliy (virtual) imtihon parametrlari — simulyator o'quv shkalasi. */
+/** Amaliy (virtual) imtihon parametrlari. */
 export const practicalExamSettingsSchema = z.object({
   durationMinutes: z.number().int().min(5).max(90),
   /** Shu ballga yetganda imtihon "o'tmadi" deb baholanadi. */
-  failThreshold: z.number().int().min(1).max(100),
+  failThreshold: z.number().int().min(1).max(1000),
   /** Qo'pol xato darhol imtihonni yakunlaydimi. */
   grossErrorEndsExam: z.boolean(),
   /** To'liq imtihonda nazariy qismdan keyin amaliy qism uchun berilgan muddat (soat). */
@@ -45,7 +45,7 @@ export type PracticalExamSettings = z.infer<typeof practicalExamSettingsSchema>;
 
 export const DEFAULT_PRACTICAL_EXAM: PracticalExamSettings = {
   durationMinutes: 25,
-  failThreshold: 5,
+  failThreshold: 100,
   grossErrorEndsExam: false,
   fullExamWindowHours: 24,
   examCameras: ["first", "third", "mirrorLeft", "mirrorRight", "rear"],

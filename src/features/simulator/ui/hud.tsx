@@ -38,7 +38,7 @@ export function ExercisePanel({ examMode, failThreshold, durationMs }: { examMod
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
           <div className="h-full rounded-full bg-[#2563EB] transition-[width] duration-500" style={{ width: `${total ? (completed / total) * 100 : 0}%` }} />
         </div>
-        <span className={cn("rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums", penalty === 0 ? "bg-[#22C55E]/15 text-[#22C55E]" : penalty >= failThreshold && examMode ? "bg-[#EF4444]/20 text-[#EF4444]" : "bg-[#F59E0B]/15 text-[#F59E0B]")} title="Jarima ballari (simulyator o'quv shkalasi)">
+        <span className={cn("rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums", penalty === 0 ? "bg-[#22C55E]/15 text-[#22C55E]" : penalty >= failThreshold && examMode ? "bg-[#EF4444]/20 text-[#EF4444]" : "bg-[#F59E0B]/15 text-[#F59E0B]")} title="Jarima ballari: kichik xato 5, o'rtacha 20, qo'pol 100">
           {penalty}
           {examMode ? ` / ${failThreshold}` : ""} ball
         </span>

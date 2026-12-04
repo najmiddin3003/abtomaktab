@@ -76,6 +76,8 @@ export interface WorldState {
 export interface Notice {
   kind: "exam-start" | "exercise-done" | "error" | "exam-end" | "passed" | "failed" | "info" | "stop";
   text: string;
+  /** "error" uchun: qaysi qoida buzilgani (ovozli xabar shu bo'yicha aytiladi) */
+  violation?: { code: string; title: string; points: number; severity: PenaltyInfo["severity"] };
 }
 
 export interface EngineOptions {
@@ -568,7 +570,12 @@ export class ExamEngine {
       message,
     };
     this.events.push(ev);
-    this.notice("error", `${rule.titleUz}${message ? ` — ${message}` : ""}`);
+    this.notice("error", `${rule.titleUz}${message ? ` — ${message}` : ""} (+${rule.points} ball)`, {
+      code: rule.code,
+      title: rule.titleUz,
+      points: rule.points,
+      severity: rule.severity,
+    });
     if (this.isExam) {
       if (this.opts.grossErrorEndsExam && rule.severity === "GROSS") this.finish(car.t, "Qo'pol xato");
       else if (this.totalPenalty >= this.opts.failThreshold) this.finish(car.t, "Jarima ballari chegarasiga yetildi");
@@ -592,8 +599,8 @@ export class ExamEngine {
     this.episodes.set(key, false);
   }
 
-  private notice(kind: Notice["kind"], text: string) {
-    this.notices.push({ kind, text });
+  private notice(kind: Notice["kind"], text: string, violation?: Notice["violation"]) {
+    this.notices.push(violation ? { kind, text, violation } : { kind, text });
   }
 
   drainNotices(): Notice[] {

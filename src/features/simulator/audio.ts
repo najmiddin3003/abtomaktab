@@ -6,15 +6,38 @@
  * O'zbekcha ovozli xabarlar /audio/uz/*.mp3 fayllaridan (espeak-ng bilan yaratilgan), ular bo'lmasa
  * brauzerning nutq sintezi orqali ijro etiladi.
  */
-export type VoiceKey = "exam-start" | "exercise-done" | "error" | "exam-end" | "passed";
+export type VoiceKey = "exam-start" | "exercise-done" | "exam-end" | "passed" | "failed";
 
 export const VOICE_TEXT: Record<VoiceKey, string> = {
   "exam-start": "Imtihon boshlandi",
   "exercise-done": "Mashq yakunlandi",
-  error: "Xatolik qayd etildi",
   "exam-end": "Imtihon yakunlandi",
   passed: "Tabriklaymiz, imtihondan muvaffaqiyatli o‘tdingiz",
+  failed: "Imtihondan o‘ta olmadingiz",
 };
+
+/** Jarima ballari uchun tayyor ovoz fayllari bor qiymatlar (boshqa qiymatlar nutq sintezi bilan aytiladi) */
+export const POINT_CLIPS = [5, 20, 100] as const;
+
+/** Raqamni o'zbekcha so'z bilan (ovoz sintezi uchun) */
+export function pointsText(points: number): string {
+  const words: Record<number, string> = { 5: "besh", 20: "yigirma", 100: "yuz" };
+  return `${words[points] ?? points} jarima bali`;
+}
+
+/** Ovoz fayli nomlari — scripts/generate-voice.ts bilan bir xil bo'lishi shart */
+export const ruleClip = (code: string) => `rule-${code.toLowerCase().replace(/_/g, "-")}`;
+export const pointsClip = (points: number) => `ball-${points}`;
+
+interface VoiceItem {
+  /** public/audio/uz/<clip>.mp3; null — faqat nutq sintezi */
+  clip: string | null;
+  text: string;
+  /** Navbatda takrorlanmasligi uchun kalit */
+  tag?: string;
+}
+
+const MAX_VOICE_QUEUE = 8;
 
 export class SimAudio {
   private ctx: AudioContext | null = null;
@@ -27,8 +50,8 @@ export class SimAudio {
   private hornGain!: GainNode;
   private noiseBuf!: AudioBuffer;
   private beltTimer = 0;
-  private voices = new Map<VoiceKey, HTMLAudioElement>();
-  private voiceQueue: VoiceKey[] = [];
+  private voices = new Map<string, HTMLAudioElement>();
+  private voiceQueue: VoiceItem[] = [];
   private speaking = false;
   volume = 0.8;
   muted = false;
@@ -114,11 +137,24 @@ export class SimAudio {
     this.hornGain.connect(hf).connect(this.master);
 
     // O'zbekcha ovozli xabarlar
-    for (const k of Object.keys(VOICE_TEXT) as VoiceKey[]) {
-      const a = new Audio(`/audio/uz/${k}.mp3`);
+    for (const k of Object.keys(VOICE_TEXT)) this.clip(k);
+    for (const p of POINT_CLIPS) this.clip(pointsClip(p));
+  }
+
+  private clip(name: string): HTMLAudioElement {
+    let a = this.voices.get(name);
+    if (!a) {
+      a = new Audio(`/audio/uz/${name}.mp3`);
       a.preload = "auto";
-      this.voices.set(k, a);
+      this.voices.set(name, a);
     }
+    return a;
+  }
+
+  /** Qoidalar ovozini oldindan yuklash (imtihon boshlanishida) */
+  preloadRules(codes: string[]) {
+    if (!this.ctx) return;
+    for (const c of codes) this.clip(ruleClip(c));
   }
 
   private noiseSource(loop: boolean) {
@@ -252,31 +288,63 @@ export class SimAudio {
 
   /** O'zbekcha ovozli xabar (navbat bilan, bir-birining ustiga tushmaydi) */
   say(key: VoiceKey) {
+    this.enqueue([{ clip: key, text: VOICE_TEXT[key], tag: key }]);
+  }
+
+  /**
+   * Aniq qoidabuzarlikni aytadi: «Xavfsizlik kamari taqilmagan. Yuz jarima bali».
+   * Bir xil qoida navbatda turgan bo'lsa qayta qo'shilmaydi.
+   */
+  sayViolation(code: string, title: string, points: number) {
+    const items: VoiceItem[] = [{ clip: ruleClip(code), text: title, tag: `rule:${code}` }];
+    if (points > 0) {
+      items.push({ clip: (POINT_CLIPS as readonly number[]).includes(points) ? pointsClip(points) : null, text: pointsText(points) });
+    }
+    this.enqueue(items);
+  }
+
+  private enqueue(items: VoiceItem[]) {
     if (!this.voiceEnabled || this.muted) return;
-    this.voiceQueue.push(key);
+    const tag = items[0]?.tag;
+    if (tag && this.voiceQueue.some((q) => q.tag === tag)) return;
+    // Juda ko'p xato birdan bo'lsa — eskilari tashlab yuboriladi, eng so'nggilari aytiladi
+    while (this.voiceQueue.length + items.length > MAX_VOICE_QUEUE && this.voiceQueue.length) this.voiceQueue.shift();
+    this.voiceQueue.push(...items);
     if (!this.speaking) this.next();
   }
 
   private next() {
-    const key = this.voiceQueue.shift();
-    if (!key) {
+    const item = this.voiceQueue.shift();
+    if (!item) {
       this.speaking = false;
       return;
     }
     this.speaking = true;
-    const a = this.voices.get(key);
-    const done = () => setTimeout(() => this.next(), 150);
-    if (a) {
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      setTimeout(() => this.next(), 120);
+    };
+    const a = item.clip && typeof Audio !== "undefined" ? this.clip(item.clip) : null;
+    if (a && !a.error) {
       a.currentTime = 0;
       a.volume = this.volume;
       a.onended = done;
-      a.play().catch(() => this.speakFallback(key, done));
-    } else this.speakFallback(key, done);
+      let fellBack = false;
+      const fallback = () => {
+        if (fellBack || finished) return;
+        fellBack = true;
+        this.speakFallback(item.text, done);
+      };
+      a.onerror = fallback;
+      a.play().catch(fallback);
+    } else this.speakFallback(item.text, done);
   }
 
-  private speakFallback(key: VoiceKey, done: () => void) {
+  private speakFallback(text: string, done: () => void) {
     try {
-      const u = new SpeechSynthesisUtterance(VOICE_TEXT[key]);
+      const u = new SpeechSynthesisUtterance(text);
       u.lang = "uz-UZ";
       u.volume = this.volume;
       u.onend = done;

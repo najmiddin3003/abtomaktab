@@ -2,7 +2,7 @@
 
 B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'quv simulyatori**: nazariy imtihon formatidagi testlar va salon ichidan boshqariladigan 3D virtual avtodrom.
 
-> **Muhim.** AVTOEXAM 3D davlat organlari bilan bog'liq emas, rasmiy imtihon o'rnini bosmaydi va haydovchilik guvohnomasi berish uchun asos bo'lmaydi. Rasmiy davlat tashkilotlari logotiplari ishlatilmaydi. Simulyatordagi jarima ballari — o'quv shkalasi.
+> **Muhim.** AVTOEXAM 3D davlat organlari bilan bog'liq emas, rasmiy imtihon o'rnini bosmaydi va haydovchilik guvohnomasi berish uchun asos bo'lmaydi. Rasmiy davlat tashkilotlari logotiplari ishlatilmaydi. Simulyatordagi jarima ballari (5 / 20 / 100) avtomaktab amaliyotiga moslangan, lekin rasmiy matn bilan tekshirilmagan.
 
 ## Imkoniyatlar
 
@@ -33,9 +33,12 @@ B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'qu
 - O'zbekcha ovozli xabarlar:
   - «Imtihon boshlandi»
   - «Mashq yakunlandi»
-  - «Xatolik qayd etildi»
+  - har bir xato aniq nomi va bali bilan, masalan: «Xavfsizlik kamari taqilmagan. Yuz jarima bali», «Konusga tegildi. Yigirma jarima bali»
   - «Imtihon yakunlandi»
-  - «Tabriklaymiz, imtihondan muvaffaqiyatli o'tdingiz»
+  - «Tabriklaymiz, imtihondan muvaffaqiyatli o'tdingiz» / «Imtihondan o'ta olmadingiz»
+
+  Ovoz fayllari `npm run voice:generate` bilan qayta yaratiladi (espeak-ng + ffmpeg kerak).
+- Jarima ballari: kichik xato — 5, o'rtacha — 20, qo'pol — 100. Yig'indi 100 ga yetsa, imtihondan o'tilmaydi va imtihon to'xtaydi. Chegara va ballar admin paneldan o'zgartiriladi.
 - Rejimlar: erkin mashg'ulot, alohida mashq, amaliy imtihon va to'liq imtihon. To'liq imtihonda amaliy qism nazariy qismdan o'tilgandan keyingina ochiladi.
 - Serverdagi tekshiruv. Harakat yozuvi (10 Hz) qayta tahlil qilinadi:
   - real vaqtdan tez "o'tish"
@@ -163,7 +166,7 @@ Savollar loyiha tomonidan YHQ asosida **mustaqil tuzilgan o'quv savollari**. Ula
    - https://lex.uz/uz/docs/-3765833
    - https://lex.uz/docs/-6787886
 
-Amaliy imtihondagi jarima ballari ham o'quv shkalasi: «rasmiy» deb belgilanmagan.
+Amaliy imtihondagi jarima ballari (5 / 20 / 100) ham «rasmiy» deb belgilanmagan: har bir xatoning toifasi rasmiy matn bilan solishtirilgach, admin uni tasdiqlashi kerak. Eski (1 / 3 / 5) bazalar `prisma/seed.ts` ishga tushganda bir marta yangilanadi; admin o'zgartirgan qiymatlarga tegilmaydi.
 
 ## Ma'lumotlar bazasi sxemasi (qisqacha)
 

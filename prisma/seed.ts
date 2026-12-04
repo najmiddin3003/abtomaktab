@@ -10,7 +10,7 @@
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { CATEGORIES } from "../src/data/categories";
 import { allSeedQuestions, validateSeedQuestions, SOURCE_EDU } from "../src/data/questions";
-import { DEFAULT_PENALTIES, PENALTY_SOURCE_NOTE } from "../src/config/penalties";
+import { DEFAULT_PENALTIES, LEGACY_PENALTY_SOURCE_NOTE, LEGACY_SEVERITY_POINTS, PENALTY_SOURCE_NOTE, SEVERITY_POINTS } from "../src/config/penalties";
 import { DEFAULT_TRACK } from "../src/features/simulator/track/default-track";
 import { DEFAULT_THEORY_EXAM, DEFAULT_PRACTICAL_EXAM, SETTINGS_KEYS } from "../src/config/exam";
 import { hashPassword } from "../src/lib/auth/password";
@@ -127,6 +127,43 @@ async function seedPenalties() {
       update: {},
     });
   }
+  await migratePenaltyScale();
+}
+
+/**
+ * Bir martalik ko'chirish: 1 / 3 / 5 ball shkalasidan 5 / 20 / 100 ga.
+ * Faqat eski standart qiymatda qolgan (admin o'zgartirmagan, rasmiy deb belgilanmagan)
+ * qoidalar va o'tmaslik chegarasi yangilanadi.
+ */
+async function migratePenaltyScale() {
+  const MARK = "migration:penalty-scale-5-20-100";
+  if (await prisma.appSetting.findUnique({ where: { key: MARK } })) return;
+  let rules = 0;
+  for (const p of DEFAULT_PENALTIES) {
+    const r = await prisma.penaltyRule.findUnique({ where: { code: p.code } });
+    if (!r || r.isOfficial || r.severity !== p.severity) continue;
+    if (r.points !== LEGACY_SEVERITY_POINTS[p.severity]) continue;
+    await prisma.penaltyRule.update({
+      where: { id: r.id },
+      data: {
+        points: SEVERITY_POINTS[p.severity],
+        ...(r.sourceNote === LEGACY_PENALTY_SOURCE_NOTE ? { sourceNote: PENALTY_SOURCE_NOTE } : {}),
+      },
+    });
+    rules++;
+  }
+  const setting = await prisma.appSetting.findUnique({ where: { key: SETTINGS_KEYS.practical } });
+  const value = setting?.value as Record<string, unknown> | null | undefined;
+  let threshold = false;
+  if (setting && value && value.failThreshold === 5) {
+    await prisma.appSetting.update({
+      where: { key: SETTINGS_KEYS.practical },
+      data: { value: { ...value, failThreshold: DEFAULT_PRACTICAL_EXAM.failThreshold } as Prisma.InputJsonValue },
+    });
+    threshold = true;
+  }
+  await prisma.appSetting.create({ data: { key: MARK, value: { at: new Date().toISOString(), rules, threshold } } });
+  console.log(`Jarima shkalasi 5/20/100 ga ko'chirildi: ${rules} ta qoida${threshold ? ", o'tmaslik chegarasi 100" : ""}.`);
 }
 
 async function seedTrack() {

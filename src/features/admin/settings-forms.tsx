@@ -41,7 +41,7 @@ export function SettingsForms({ theory, practical, penalties }: { theory: Theory
           <h2 className="font-semibold">Amaliy imtihon (3D simulyator)</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Vaqt (daqiqa)"><Input type="number" min={5} max={90} value={p.durationMinutes} onChange={(e) => setP({ ...p, durationMinutes: num(e.target.value) })} className="h-10" /></Field>
-            <Field label="O'tmaslik chegarasi (ball)" hint="Shu ballga yetilsa — o'tmadi"><Input type="number" min={1} max={100} value={p.failThreshold} onChange={(e) => setP({ ...p, failThreshold: num(e.target.value) })} className="h-10" /></Field>
+            <Field label="O'tmaslik chegarasi (ball)" hint="Shu ballga yetilsa — o'tmadi"><Input type="number" min={1} max={1000} value={p.failThreshold} onChange={(e) => setP({ ...p, failThreshold: num(e.target.value) })} className="h-10" /></Field>
             <Field label="Avtodrom tezlik chegarasi (km/soat)"><Input type="number" min={5} max={90} value={p.speedLimitKmh} onChange={(e) => setP({ ...p, speedLimitKmh: num(e.target.value) })} className="h-10" /></Field>
             <Field label="To'liq imtihon: amaliy qism muddati (soat)"><Input type="number" min={1} max={168} value={p.fullExamWindowHours} onChange={(e) => setP({ ...p, fullExamWindowHours: num(e.target.value) })} className="h-10" /></Field>
           </div>
@@ -76,7 +76,7 @@ export function SettingsForms({ theory, practical, penalties }: { theory: Theory
                   <td className="p-2">{r.titleUz}</td>
                   <td className="p-2"><Badge tone={SEV[r.severity].t}>{SEV[r.severity].l}</Badge></td>
                   <td className="p-2 font-semibold tabular-nums">{r.points}</td>
-                  <td className="p-2 text-xs">{r.active ? (r.isOfficial ? "Rasmiy" : "O'quv shkalasi") : <span className="text-muted">O&apos;chirilgan</span>}</td>
+                  <td className="p-2 text-xs">{r.active ? (r.isOfficial ? "Rasmiy" : "Tekshirilmagan") : <span className="text-muted">O&apos;chirilgan</span>}</td>
                   <td className="p-2 text-right"><Button size="icon-sm" variant="ghost" aria-label="Tahrirlash" onClick={() => setEdit(r)}><Pencil className="h-4 w-4" /></Button></td>
                 </tr>
               ))}

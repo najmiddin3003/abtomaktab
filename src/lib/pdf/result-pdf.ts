@@ -89,7 +89,7 @@ export async function renderResultPdf(input: PdfInput): Promise<Uint8Array> {
   text(input.subtitle, { size: 10, color: COLORS.muted, gap: 10 });
 
   // Ogohlantirish bloki
-  const warn = wrap("Diqqat: bu natija mustaqil o'quv simulyatorida olingan. U davlat imtihoni natijasi emas va hech qanday rasmiy kuchga ega emas. Simulyatordagi jarima ballari o'quv shkalasi bo'yicha hisoblangan.", font, 9, W - 2 * M - 20);
+  const warn = wrap("Diqqat: bu natija mustaqil o'quv simulyatorida olingan. U davlat imtihoni natijasi emas va hech qanday rasmiy kuchga ega emas. Jarima ballari 5 / 20 / 100 shkalasida hisoblangan; u rasmiy matn bilan tekshirilmagan.", font, 9, W - 2 * M - 20);
   const bh = warn.length * 13 + 14;
   page.drawRectangle({ x: M, y: y - bh, width: W - 2 * M, height: bh, color: COLORS.warnBg });
   warn.forEach((l, i) => page.drawText(l, { x: M + 10, y: y - 17 - i * 13, size: 9, font, color: COLORS.warn }));

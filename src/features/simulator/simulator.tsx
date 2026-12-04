@@ -81,7 +81,6 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
   const abortedRef = useRef(false);
   const hudTimer = useRef(0);
   const fpsRef = useRef({ frames: 0, t: 0, fps: 0 });
-  const lastErrorVoice = useRef(0);
   const feedId = useRef(0);
   pausedRef.current = paused || stage !== "running";
 
@@ -156,6 +155,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
     try {
       const s = await api<PracticalSessionStart>("/api/practical/sessions", { method: "POST", json: { mode, exerciseCode, transmission: settings.transmission, vehicle: isVehicleId(settings.vehicle) ? settings.vehicle : DEFAULT_VEHICLE, fullExamId } });
       const track = buildTrack(s.track.config);
+      audioRef.current?.preloadRules(s.penalties.map((p) => p.code));
       const exerciseModule = s.exerciseCode ? track.modules.find((m) => m.code === s.exerciseCode)?.index : undefined;
       coreRef.current = new SimCore(track, {
         mode,
@@ -263,10 +263,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
             break;
           case "error":
             audio?.chime("error");
-            if (core.t - lastErrorVoice.current > 3000) {
-              audio?.say("error");
-              lastErrorVoice.current = core.t;
-            }
+            if (n.violation) audio?.sayViolation(n.violation.code, n.violation.title, n.violation.points);
             pushFeed("error", n.text, 6000);
             break;
           case "exam-end":
@@ -279,6 +276,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
             break;
           case "failed":
             audio?.chime("error");
+            audio?.say("failed");
             pushFeed("error", n.text, 8000);
             break;
           case "stop":
