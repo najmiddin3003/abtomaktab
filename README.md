@@ -28,6 +28,7 @@ B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'qu
   - rul, eshik, dvorniklar, faralar, stop, orqaga yurish va burilish chiroqlari ishlaydi
   - model yuklanmasa (tarmoq, eski brauzer), kod bilan chiziladigan protsedural avtomobilga avtomatik qaytiladi
 - Silliq boshqaruv: klaviatura ruli tezlikka bog'liq (joyida tez, yo'lda ehtiyotkor) va keskin sakramaydi; fizika 120 Hz da hisoblanadi, ekranda kadrlar orasi interpolyatsiya qilinadi; burilishda kuzov engashadi, tormozda oldinga cho'kadi.
+- Haydovchi o'rnida sichqoncha bilan atrofga qarash (bosib surish) va g'ildirak bilan yaqinlashtirish/uzoqlashtirish (ikki marta bosish — qayta tiklash).
 - 7 kamera rejimi: haydovchi o'rni, orqadan, yuqoridan, erkin, chap oyna, o'ng oyna, salon oynasi.
 - Avtomat (AT) va mexanik (MT) uzatmalar qutisi.
 - Avtodromda 12 ta mashq: estakada, parallel to'xtash, garaj, svetofor, temir yo'l kesishmasi va boshqalar. Avtodrom konfiguratsiyasi alohida faylda (`src/features/simulator/track/default-track.ts`) va admin paneldan tahrirlanadi.

@@ -19,7 +19,7 @@ import { buildTrack, exerciseList, type BuiltTrack } from "./track/builder";
 import { EXERCISE_TITLES } from "./track/types";
 import { createCarVisual, preloadCarModel, type CarVisual } from "./scene/car-model";
 import { CAR_MODEL_CREDIT } from "./credits";
-import { SimScene, type HeadLook } from "./scene/sim-scene";
+import { DRIVER_FOV, SimScene, type HeadLook } from "./scene/sim-scene";
 import { DEFAULT_VEHICLE, getVehicleSpec, isVehicleId, VEHICLE_IDS, VEHICLES, type VehicleId } from "./vehicles";
 import { CameraBadge, Cluster, ExercisePanel, Feed, FpsBadge, Minimap, SpeedLimitBadge, StopOverlay, type FeedItem } from "./ui/hud";
 import { TouchControls } from "./ui/touch-controls";
@@ -75,7 +75,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
   const coreRef = useRef<SimCore | null>(null);
   const visualRef = useRef<CarVisual>(createCarVisual());
   const worldRef = useRef<WorldState>({ lights: {}, railway: {}, pedestrians: {}, emergency: { shown: false, module: null } });
-  const head = useRef<HeadLook>({ yaw: 0, pitch: -0.06 });
+  const head = useRef<HeadLook>({ yaw: 0, pitch: -0.06, fov: DRIVER_FOV.initial });
   const audioRef = useRef<SimAudio | null>(null);
   const pausedRef = useRef(false);
   const finishedRef = useRef(false);
@@ -174,7 +174,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       });
       finishedRef.current = false;
       abortedRef.current = false;
-      head.current = { yaw: 0, pitch: -0.06 };
+      head.current = { yaw: 0, pitch: -0.06, fov: DRIVER_FOV.initial };
       const cams = examMode ? (s.settings.examCameras as CameraMode[]) : ALL_CAMERAS;
       useHud.getState().set({ camera: cams.includes("first") ? "first" : cams[0], finished: false, passed: null, totalExercises: coreRef.current.engine.exercises.length, completed: 0, penalty: 0, timeMs: 0, world: null });
       setSubmit({ state: "idle" });
@@ -448,6 +448,12 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
   const onPointerUp = () => {
     drag.current = null;
   };
+  // Sichqoncha g'ildiragi: oldinga — yaqinlashtirish (tor ko'rish burchagi), orqaga — uzoqlashtirish
+  const onWheel = (e: React.WheelEvent) => {
+    if (camera !== "first") return;
+    const fov = head.current.fov * Math.exp(e.deltaY * 0.0012);
+    head.current.fov = Math.max(DRIVER_FOV.min, Math.min(DRIVER_FOV.max, fov));
+  };
 
   const endRun = (aborted: boolean) => {
     const core = coreRef.current;
@@ -494,7 +500,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
   const mirrored = camera === "mirrorLeft" || camera === "mirrorRight" || camera === "rear";
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#080C14] text-[#F8FAFC]">
-      <div className="absolute inset-0" style={{ transform: mirrored ? "scaleX(-1)" : undefined }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} onDoubleClick={() => (head.current = { yaw: 0, pitch: -0.06 })}>
+      <div className="absolute inset-0" style={{ transform: mirrored ? "scaleX(-1)" : undefined }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} onWheel={onWheel} onDoubleClick={() => (head.current = { yaw: 0, pitch: -0.06, fov: DRIVER_FOV.initial })}>
         <Canvas shadows={settings.quality !== "low"} dpr={[DPR[settings.quality][0] * dprScale, DPR[settings.quality][1] * dprScale]} gl={{ antialias: settings.quality !== "low", powerPreference: "high-performance" }} camera={{ fov: 72, near: 0.05, far: 2500, position: [0, 2, 0] }}>
           <PerformanceMonitor onDecline={() => setDprScale((v) => Math.max(0.6, v - 0.15))} onIncline={() => setDprScale((v) => Math.min(1, v + 0.1))} />
           <Suspense fallback={null}>
@@ -544,7 +550,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
             <Cluster transmission={s.transmission} />
           </div>
         )}
-        {!touch && camera === "first" && <p className="absolute bottom-3 left-3 max-w-56 text-[11px] leading-snug text-white/50">Atrofga qarash: sichqonchani bosib suring. Qayta tiklash: ikki marta bosing.</p>}
+        {!touch && camera === "first" && <p className="absolute bottom-3 left-3 max-w-56 text-[11px] leading-snug text-white/50">Atrofga qarash: sichqonchani bosib suring. Yaqinlashtirish: g&apos;ildirakni aylantiring. Qayta tiklash: ikki marta bosing.</p>}
       </div>
       {touch && stage === "running" && <TouchControls coreRef={coreRef} transmission={s.transmission} onCamera={cycleCamera} onPause={() => setPaused(true)} />}
       {touch && (

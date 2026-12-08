@@ -16,7 +16,12 @@ import { PhysicsWorld } from "./physics-world";
 export interface HeadLook {
   yaw: number;
   pitch: number;
+  /** Salon kamerasining ko'rish burchagi (FOV, gradus): sichqoncha g'ildiragi bilan yaqinlashtirish/uzoqlashtirish */
+  fov: number;
 }
+
+/** Haydovchi o'rnidagi ko'rish burchagi: odatiy qiymat va chegaralar */
+export const DRIVER_FOV = { initial: 72, min: 28, max: 100 };
 
 /** Avtomobil kadri (pozitsiya + burilish + qiyalik) — kameralar uchun */
 function carObject(o: THREE.Object3D, v: CarVisual) {
@@ -36,13 +41,13 @@ function CameraRig({ visualRef, mode, head, layoutRef }: { visualRef: React.RefO
 
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
-    cam.fov = mode === "first" ? 72 : mode === "top" ? 50 : mode.startsWith("mirror") || mode === "rear" ? 32 : 60;
+    cam.fov = mode === "first" ? head.current.fov : mode === "top" ? 50 : mode.startsWith("mirror") || mode === "rear" ? 32 : 60;
     cam.near = mode === "first" || mode.startsWith("mirror") || mode === "rear" ? 0.05 : 0.2;
     cam.updateProjectionMatrix();
     cam.up.set(0, 1, 0);
     smooth.current = null;
     freeReady.current = false;
-  }, [mode, camera]);
+  }, [mode, camera, head]);
 
   useFrame((_, dt) => {
     const v = visualRef.current;
@@ -52,6 +57,13 @@ function CameraRig({ visualRef, mode, head, layoutRef }: { visualRef: React.RefO
     const cam = camera;
     switch (mode) {
       case "first": {
+        // G'ildirak bilan o'zgargan ko'rish burchagiga silliq o'tish
+        const persp = cam as THREE.PerspectiveCamera;
+        const fov = head.current.fov;
+        if (Math.abs(persp.fov - fov) > 0.01) {
+          persp.fov += (fov - persp.fov) * (1 - Math.exp(-dt * 14));
+          persp.updateProjectionMatrix();
+        }
         cam.position.copy(carObj.localToWorld(tmp.v.copy(layout.eye)));
         tmp.e.set(head.current.pitch, Math.PI + head.current.yaw, 0, "YXZ");
         tmp.q.setFromEuler(tmp.e);
