@@ -40,6 +40,8 @@ export class SimCore {
   blinkOn = false;
   y = 0;
   pitch = 0;
+  /** Oxirgi qadamdan oldingi holat — kadrlar orasida silliq ko'rsatish uchun (fizika 120 Hz, ekran boshqa chastotada) */
+  readonly prev = { x: 0, z: 0, h: 0, y: 0, pitch: 0, steer: 0, wheelSpin: 0 };
   /** Bosib o'tilgan konuslar (Rapier fizikasi tomonidan aniqlanadi) */
   readonly conesHit = new Set<string>();
   readonly replay: ReplayFrame[] = [];
@@ -67,6 +69,7 @@ export class SimCore {
       this.belt = true;
     }
     this.updateHeight();
+    this.savePrev();
   }
 
   /** Tormoz pedali bosilganmi (klaviatura tugmasi, sensorli pedal yoki analog qiymat) */
@@ -188,6 +191,7 @@ export class SimCore {
     this.acc += Math.min(frameDt, 0.1);
     let steps = 0;
     while (this.acc >= FIXED_DT && steps < 24) {
+      this.savePrev();
       this.step(FIXED_DT);
       this.acc -= FIXED_DT;
       steps++;
@@ -199,9 +203,26 @@ export class SimCore {
     this.record();
   }
 
+  /** Oldingi va joriy qadam orasidagi ulush (0..1): ko'rinishni interpolyatsiya qilish uchun */
+  get alpha() {
+    return Math.min(1, this.acc / FIXED_DT);
+  }
+
+  private savePrev() {
+    const p = this.prev;
+    const c = this.car;
+    p.x = c.x;
+    p.z = c.z;
+    p.h = c.h;
+    p.y = this.y;
+    p.pitch = this.pitch;
+    p.steer = c.steer;
+    p.wheelSpin = c.wheelSpin;
+  }
+
   step(dt: number) {
     this.t += dt * 1000;
-    updateInput(this.input, dt);
+    updateInput(this.input, dt, this.car.v);
     // Starter: 0.8 s dan keyin dvigatel ishlaydi
     if (this.starterT !== null && this.t - this.starterT > 800) {
       this.starterT = null;

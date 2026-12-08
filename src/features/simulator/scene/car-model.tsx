@@ -221,6 +221,7 @@ function GlbCar({ model, carRef, spec, quality, mirrorsActive, layoutRef, inside
 
   const root = useRef<THREE.Group>(null);
   const pitchG = useRef<THREE.Group>(null);
+  const unsway = useRef<THREE.Group>(null);
   const headLight = useRef<THREE.SpotLight>(null);
   const headTarget = useMemo(() => new THREE.Object3D(), []);
   const cabinMats = useCabinMats();
@@ -244,7 +245,9 @@ function GlbCar({ model, carRef, spec, quality, mirrorsActive, layoutRef, inside
     if (!s || !root.current) return;
     root.current.position.set(s.x, s.y, s.z);
     root.current.rotation.y = s.h;
-    if (pitchG.current) pitchG.current.rotation.x = -s.pitch;
+    // Yo'l qiyaligi + kuzov tebranishi; g'ildiraklar tebranishni qaytaradi (yerda qoladi)
+    if (pitchG.current) pitchG.current.rotation.set(-(s.pitch + s.dive), 0, s.roll);
+    if (unsway.current) unsway.current.rotation.set(s.dive, 0, -s.roll, "ZYX");
     const ack = ackermann(s.steerAngle);
     car.wheels.FL.pivot.rotation.y = ack.left;
     car.wheels.FR.pivot.rotation.y = ack.right;
@@ -290,9 +293,11 @@ function GlbCar({ model, carRef, spec, quality, mirrorsActive, layoutRef, inside
             </mesh>
           ))}
         </group>
-        {WHEELS.map((k) => (
-          <primitive key={k} object={car.wheels[k].pivot} position={fit.wheels[k]} scale={fit.wheelScale} />
-        ))}
+        <group ref={unsway}>
+          {WHEELS.map((k) => (
+            <primitive key={k} object={car.wheels[k].pivot} position={fit.wheels[k]} scale={fit.wheelScale} />
+          ))}
+        </group>
         <spotLight ref={headLight} position={front} angle={0.5} penumbra={0.5} distance={60} intensity={0} target={headTarget} color="#fff3d6" />
         <primitive object={headTarget} position={[0, 0, 12]} />
       </group>

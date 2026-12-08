@@ -17,6 +17,10 @@ export interface CarVisual {
   z: number;
   h: number;
   pitch: number;
+  /** Kuzov tebranishi (faqat ko'rinish, g'ildiraklarga ta'sir qilmaydi): yon engashish (rad, + — chap tomon ko'tariladi)
+   *  va bo'ylama cho'kish (rad, + — burun ko'tariladi) */
+  roll: number;
+  dive: number;
   steerAngle: number;
   wheelSpin: number;
   throttle: number;
@@ -40,7 +44,7 @@ export interface CarVisual {
 }
 
 export function createCarVisual(): CarVisual {
-  return { x: 0, y: 0, z: 0, h: 0, pitch: 0, steerAngle: 0, wheelSpin: 0, throttle: 0, brake: 0, clutch: 0, gear: "P", transmission: "AT", handbrake: true, door: false, signal: null, blinkOn: false, lights: false, wipers: false, braking: false, reversing: false, kmh: 0, rpm: 0, belt: false, engineOn: false, ignition: false };
+  return { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, dive: 0, steerAngle: 0, wheelSpin: 0, throttle: 0, brake: 0, clutch: 0, gear: "P", transmission: "AT", handbrake: true, door: false, signal: null, blinkOn: false, lights: false, wipers: false, braking: false, reversing: false, kmh: 0, rpm: 0, belt: false, engineOn: false, ignition: false };
 }
 
 export interface CarModelProps {

@@ -262,6 +262,7 @@ export function ProceduralCar({ carRef, spec, quality, mirrorsActive, layoutRef 
   const interior = true;
   const root = useRef<THREE.Group>(null);
   const pitchG = useRef<THREE.Group>(null);
+  const unsway = useRef<THREE.Group>(null);
   const wheelSteerL = useRef(0);
   const wheelSteerR = useRef(0);
   const spin = useRef(0);
@@ -310,7 +311,9 @@ export function ProceduralCar({ carRef, spec, quality, mirrorsActive, layoutRef 
     if (!s || !root.current) return;
     root.current.position.set(s.x, s.y, s.z);
     root.current.rotation.y = s.h;
-    if (pitchG.current) pitchG.current.rotation.x = -s.pitch;
+    // Yo'l qiyaligi + kuzov tebranishi; g'ildiraklar tebranishni qaytaradi (yerda qoladi)
+    if (pitchG.current) pitchG.current.rotation.set(-(s.pitch + s.dive), 0, s.roll);
+    if (unsway.current) unsway.current.rotation.set(s.dive, 0, -s.roll, "ZYX");
     const ack = ackermann(s.steerAngle);
     wheelSteerL.current = ack.left;
     wheelSteerR.current = ack.right;
@@ -482,10 +485,12 @@ export function ProceduralCar({ carRef, spec, quality, mirrorsActive, layoutRef 
         ))}
 
         {/* G'ildiraklar */}
-        <Wheel front side={1} spec={spec} spinRef={spin} steerRef={wheelSteerL} />
-        <Wheel front side={-1} spec={spec} spinRef={spin} steerRef={wheelSteerR} />
-        <Wheel front={false} side={1} spec={spec} spinRef={spin} steerRef={wheelSteerL} />
-        <Wheel front={false} side={-1} spec={spec} spinRef={spin} steerRef={wheelSteerR} />
+        <group ref={unsway}>
+          <Wheel front side={1} spec={spec} spinRef={spin} steerRef={wheelSteerL} />
+          <Wheel front side={-1} spec={spec} spinRef={spin} steerRef={wheelSteerR} />
+          <Wheel front={false} side={1} spec={spec} spinRef={spin} steerRef={wheelSteerL} />
+          <Wheel front={false} side={-1} spec={spec} spinRef={spin} steerRef={wheelSteerR} />
+        </group>
 
         {interior && (
           <group>

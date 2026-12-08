@@ -21,7 +21,7 @@ export interface HeadLook {
 /** Avtomobil kadri (pozitsiya + burilish + qiyalik) — kameralar uchun */
 function carObject(o: THREE.Object3D, v: CarVisual) {
   o.position.set(v.x, v.y, v.z);
-  o.rotation.set(-v.pitch, v.h, 0, "YXZ");
+  o.rotation.set(-(v.pitch + v.dive), v.h, v.roll, "YXZ");
   o.updateMatrixWorld(true);
 }
 
@@ -140,7 +140,18 @@ function SunLight({ visualRef, quality }: { visualRef: React.RefObject<CarVisual
 }
 
 /** Simulyatsiya sikli — har kadrda fizika va imtihon dvigatelini yangilaydi (render'dan oldin) */
+const lerp = THREE.MathUtils.lerp;
+/** Burchakni qisqa yo'l bilan interpolyatsiya qilish (−π..π chegarasidan sakramasin) */
+function lerpAngle(a: number, b: number, t: number) {
+  const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + d * t;
+}
+
+/** Kuzov tebranishi (faqat ko'rinish): burilishda yon tomonga engashish, tormozda oldinga cho'kish, tezlanishda orqaga */
+const BODY = { rollPerAccel: 0.0065, maxRoll: 0.05, pitchPerAccel: 0.0045, maxPitch: 0.035, stiffness: 9 };
+
 function SimLoop({ coreRef, visualRef, worldRef, paused, onFrame }: { coreRef: React.RefObject<SimCore | null>; visualRef: React.RefObject<CarVisual>; worldRef: WorldRef; paused: boolean; onFrame: (dt: number) => void }) {
+  const body = useRef({ roll: 0, pitch: 0 });
   useFrame((_, dt) => {
     const core = coreRef.current;
     if (!core) return;
@@ -148,13 +159,26 @@ function SimLoop({ coreRef, visualRef, worldRef, paused, onFrame }: { coreRef: R
     worldRef.current = core.engine.world;
     const v = visualRef.current;
     const c = core.car;
-    v.x = c.x;
-    v.y = core.y;
-    v.z = c.z;
-    v.h = c.h;
-    v.pitch = core.pitch;
-    v.steerAngle = c.steer;
-    v.wheelSpin = c.wheelSpin;
+    // Fizika 120 Hz qadam bilan, ekran boshqa chastotada: oxirgi ikki qadam orasidagi holat ko'rsatiladi —
+    // aks holda har kadrda 3 yoki 4 qadam o'tib, harakat (ayniqsa burilish) sakrab ko'rinadi
+    const p = core.prev;
+    const a = paused ? 1 : core.alpha;
+    v.x = lerp(p.x, c.x, a);
+    v.y = lerp(p.y, core.y, a);
+    v.z = lerp(p.z, c.z, a);
+    v.h = lerpAngle(p.h, c.h, a);
+    v.steerAngle = lerp(p.steer, c.steer, a);
+    v.wheelSpin = lerpAngle(p.wheelSpin, c.wheelSpin, a);
+    // Kuzov tebranishi: yon tezlanish v²·tan(δ)/L, bo'ylama — accel; prujinadek silliq ergashadi
+    const lat = (c.v * c.v * Math.tan(c.steer)) / c.spec.wheelbase;
+    const lon = Number.isFinite(c.accel) ? c.accel : 0;
+    const k = 1 - Math.exp(-dt * BODY.stiffness);
+    const b = body.current;
+    b.roll += (THREE.MathUtils.clamp(lat * BODY.rollPerAccel, -BODY.maxRoll, BODY.maxRoll) - b.roll) * k;
+    b.pitch += (THREE.MathUtils.clamp(lon * BODY.pitchPerAccel, -BODY.maxPitch, BODY.maxPitch) - b.pitch) * k;
+    v.roll = b.roll;
+    v.dive = b.pitch;
+    v.pitch = lerp(p.pitch, core.pitch, a);
     v.throttle = core.input.throttle;
     v.brake = core.input.brake;
     v.clutch = core.input.clutch;

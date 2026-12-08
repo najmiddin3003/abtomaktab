@@ -8,6 +8,8 @@ export interface InputState {
   leftKey: boolean;
   rightKey: boolean;
   clutchKey: boolean;
+  /** Klaviaturadagi "qo'l" holati: tugma bosilganda chiziqli o'zgaradi, `steer` undan silliqlanadi */
+  steerHand: number;
   throttle: number;
   brake: number;
   steer: number;
@@ -19,18 +21,31 @@ export interface InputState {
 }
 
 export function createInput(): InputState {
-  return { throttleKey: false, brakeKey: false, leftKey: false, rightKey: false, clutchKey: false, throttle: 0, brake: 0, steer: 0, clutch: 0, touchSteer: null, touchThrottle: null, touchBrake: null };
+  return { throttleKey: false, brakeKey: false, leftKey: false, rightKey: false, clutchKey: false, steerHand: 0, throttle: 0, brake: 0, steer: 0, clutch: 0, touchSteer: null, touchThrottle: null, touchBrake: null };
 }
 
 const approach = (v: number, target: number, rate: number, dt: number) => (v < target ? Math.min(target, v + rate * dt) : Math.max(target, v - rate * dt));
 
-/** Har kadrda analog qiymatlarni yangilash */
-export function updateInput(s: InputState, dt: number) {
+/**
+ * Har qadamda analog qiymatlarni yangilash.
+ * @param speed — avtomobil tezligi (m/s): tezlikda rul sekinroq buriladi va markazga tezroq qaytadi (real rulga o'xshab)
+ */
+export function updateInput(s: InputState, dt: number, speed = 0) {
   s.throttle = s.touchThrottle ?? approach(s.throttle, s.throttleKey ? 1 : 0, s.throttleKey ? 1.6 : 4, dt);
   s.brake = s.touchBrake ?? approach(s.brake, s.brakeKey ? 1 : 0, s.brakeKey ? 2.5 : 5, dt);
   const steerTarget = (s.leftKey ? 1 : 0) - (s.rightKey ? 1 : 0);
-  // Rulni qo'yib yuborsa — markazga qaytadi
-  s.steer = s.touchSteer ?? approach(s.steer, steerTarget, steerTarget === 0 ? 1.8 : 1.1, dt);
+  if (s.touchSteer !== null) {
+    s.steer = s.steerHand = s.touchSteer;
+  } else {
+    const v = Math.abs(speed);
+    // Joyda/sekin — tez buriladi (manyovr), tezlikda — ehtiyotkor; qo'yib yuborilganda markazga qaytadi
+    const turnRate = 0.45 + 1.15 / (1 + v / 7);
+    const backRate = 1.6 + Math.min(1.6, v * 0.12);
+    const rate = steerTarget === 0 || Math.sign(steerTarget) !== Math.sign(s.steerHand) ? backRate : turnRate;
+    s.steerHand = approach(s.steerHand, steerTarget, rate, dt);
+    // Boshlanish va to'xtash keskin bo'lmasin: qo'l holatidan eksponensial silliqlash (~0.1 s)
+    s.steer += (s.steerHand - s.steer) * (1 - Math.exp(-dt / 0.1));
+  }
   // Mufta: bosish tez, qo'yib yuborish sekinroq (0.7 s) — silliq qo'zg'alish uchun
   s.clutch = approach(s.clutch, s.clutchKey ? 1 : 0, s.clutchKey ? 6 : 1.4, dt);
 }
