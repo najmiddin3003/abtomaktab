@@ -21,6 +21,7 @@ interface StoredReplay {
   issues?: string[];
   serverDetected?: number;
   finishReason?: string;
+  health?: PracticalFinishInput["health"];
 }
 
 /** Faol trassa (standart), jarima qoidalari va sozlamalar */
@@ -175,7 +176,7 @@ export async function finishPracticalSession(sessionId: string, userId: string, 
   }
   if (exRows.length) await prisma.practicalExercise.createMany({ data: exRows.map(({ module: _m, ...r }) => r) });
 
-  const replay: StoredReplay = { ...stored, frames: input.replay, issues, serverDetected: v.extraEvents.length, finishReason: input.reason };
+  const replay: StoredReplay = { ...stored, frames: input.replay, issues, serverDetected: v.extraEvents.length, finishReason: input.reason, health: input.health };
   await prisma.practicalSession.update({
     where: { id: s.id },
     data: { durationMs: input.durationMs, penaltyTotal, passed, replay: replay as unknown as Prisma.InputJsonValue },
@@ -241,6 +242,7 @@ export async function getPracticalResultView(id: string, viewer: { id: string; r
     events: s.events.map((e) => ({ ruleCode: e.ruleCode, title: e.rule.titleUz, points: e.points, severity: e.severity, tMs: e.tMs, x: e.x, z: e.z, exerciseCode: e.exerciseCode, message: e.message })),
     replay: stored.frames ?? [],
     verification: { issues: stored.issues ?? [], serverDetected: stored.serverDetected ?? 0 },
+    health: stored.health ?? null,
     penaltySourceNote: PENALTY_SOURCE_NOTE,
   };
 }

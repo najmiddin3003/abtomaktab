@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { ExerciseResult, Notice, SimEvent, WorldState } from "./exam-engine";
-
+import type { HealthPart } from "./car-health";
 import { CAMERA_LABELS, type CameraMode, type Quality } from "./constants";
 import { DEFAULT_VEHICLE, type VehicleId } from "./vehicles";
 
@@ -65,6 +65,8 @@ export interface HudState {
   finished: boolean;
   passed: boolean | null;
   clutch: number;
+  /** Avtomobil sog'lig'i (%): umumiy va uzellar bo'yicha */
+  health: { total: number; parts: Record<HealthPart, number> };
   set: (p: Partial<Omit<HudState, "set">>) => void;
 }
 
@@ -95,5 +97,6 @@ export const useHud = create<HudState>()((set) => ({
   finished: false,
   passed: null,
   clutch: 0,
+  health: { total: 100, parts: { engine: 100, transmission: 100, brakes: 100, body: 100 } },
   set: (p) => set(p),
 }));

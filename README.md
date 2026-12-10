@@ -29,6 +29,13 @@ B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'qu
   - model yuklanmasa (tarmoq, eski brauzer), kod bilan chiziladigan protsedural avtomobilga avtomatik qaytiladi
 - Silliq boshqaruv: klaviatura ruli tezlikka bog'liq (joyida tez, yo'lda ehtiyotkor) va keskin sakramaydi; fizika 120 Hz da hisoblanadi, ekranda kadrlar orasi interpolyatsiya qilinadi; burilishda kuzov engashadi, tormozda oldinga cho'kadi.
 - Haydovchi o'rnida sichqoncha bilan atrofga qarash (bosib surish) va g'ildirak bilan yaqinlashtirish/uzoqlashtirish (ikki marta bosish — qayta tiklash).
+- **Mashina holati (%)** — o'quv ko'rsatkichi (jarima ballariga ta'sir qilmaydi). Noto'g'ri boshqaruv uzellarni "yeyadi" va darhol ogohlantiradi:
+  - mufta/quti: muftani yarim bosib uzoq ushlash (sirpanish), to'xtab turganda uzatmada muftani 10 s dan ortiq bosib turish, tezlikka mos bo'lmagan past uzatma, avtomatda tormoz va gazni birga bosish
+  - dvigatel: o'chib qolish, qizil zona, past aylanishda katta gaz, joyida gazni oxirigacha bosish
+  - tormozlar: qo'l tormozi bilan yurish, katta tezlikda keskin tormoz
+  - kuzov: to'siqqa urilish (tezlikka bog'liq), konusga tegish
+
+  Umumiy foiz va uzellar HUD'da, sabablar va maslahatlar natija sahifasida ko'rsatiladi (`src/features/simulator/car-health.ts`).
 - 7 kamera rejimi: haydovchi o'rni, orqadan, yuqoridan, erkin, chap oyna, o'ng oyna, salon oynasi.
 - Avtomat (AT) va mexanik (MT) uzatmalar qutisi.
 - Avtodromda 12 ta mashq: estakada, parallel to'xtash, garaj, svetofor, temir yo'l kesishmasi va boshqalar. Avtodrom konfiguratsiyasi alohida faylda (`src/features/simulator/track/default-track.ts`) va admin paneldan tahrirlanadi.
@@ -234,7 +241,7 @@ To'liq sxema: `prisma/schema.prisma`.
 
 ```bash
 npm run typecheck
-npm test                 # Vitest: 72 ta test
+npm test                 # Vitest: 79 ta test
 npm run build
 npm run test:e2e         # Playwright: 32 ta test (production server 3100-portda avtomatik ishga tushadi)
 ```

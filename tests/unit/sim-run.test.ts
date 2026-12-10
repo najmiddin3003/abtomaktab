@@ -127,6 +127,13 @@ describe("simulyatsiya + imtihon dvigateli + server tekshiruvi", () => {
     expect(codes).not.toContain("SEATBELT_NOT_FASTENED");
     expect(e.totalPenalty).toBe(e.events.reduce((t, ev) => t + ev.points, 0));
     expect(e.totalPenalty).toBeGreaterThanOrEqual(40);
+    // Avtomobil sog'lig'i: avtopilot temir yo'l shlagbaumiga sekin urilib to'xtaydi — faqat kuzov zararlanadi,
+    // dvigatel va mufta (qizil zona, sirpanish yo'q) butun qoladi
+    const health = core.health.snapshot();
+    expect(health.causes.map((x) => x.code).every((c) => c === "COLLISION" || c === "HARSH_BRAKE")).toBe(true);
+    expect(health.parts.engine).toBe(100);
+    expect(health.parts.transmission).toBe(100);
+    expect(health.total).toBeGreaterThan(80);
     // Har bir xato bildirishnomasi aniq qoida, nom va ballni olib yuradi (ovozli xabar uchun)
     const errs = core.drain().notices.filter((n) => n.kind === "error");
     expect(errs.map((n) => n.violation?.code)).toEqual(e.events.map((ev) => ev.code));

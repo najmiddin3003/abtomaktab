@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowBigLeft, ArrowBigRight, CarFront, CheckCircle2, CircleParking, DoorOpen, Gauge, Info, Lightbulb, Power, ShieldAlert, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowBigLeft, ArrowBigRight, CarFront, CheckCircle2, CircleParking, DoorOpen, Gauge, Info, Lightbulb, Power, ShieldAlert, Wrench, XCircle } from "lucide-react";
 import { cn, formatMs } from "@/lib/utils";
 import { useHud, useSimSettings, CAMERA_LABELS } from "../store";
 import { EXERCISE_HINTS, EXERCISE_TITLES, type ExerciseCode } from "../track/types";
 import type { SimCore } from "../sim-core";
+import { HEALTH_PARTS, type HealthPart } from "../car-health";
 import type { BuiltTrack } from "../track/builder";
 
 export interface FeedItem {
@@ -42,6 +43,44 @@ export function ExercisePanel({ examMode, failThreshold, durationMs }: { examMod
           {penalty}
           {examMode ? ` / ${failThreshold}` : ""} ball
         </span>
+      </div>
+    </div>
+  );
+}
+
+export const healthTone = (v: number) => (v >= 85 ? "#22C55E" : v >= 60 ? "#F59E0B" : "#EF4444");
+const PART_SHORT: Record<HealthPart, string> = { engine: "Dvigatel", transmission: "Mufta/quti", brakes: "Tormoz", body: "Kuzov" };
+
+/** Avtomobil sog'lig'i: umumiy foiz va uzellar (jarima ballariga ta'sir qilmaydi) */
+export function HealthPanel() {
+  const health = useHud((s) => s.health);
+  const total = Math.round(health.total);
+  const tip = (Object.keys(HEALTH_PARTS) as HealthPart[]).map((k) => `${HEALTH_PARTS[k].title}: ${Math.round(health.parts[k])}%`).join("\n");
+  return (
+    <div className="pointer-events-auto w-[min(92vw,340px)] rounded-2xl border border-white/10 bg-[#080C14]/80 p-3 text-[#F8FAFC] backdrop-blur-md" title={`${tip}\nO'quv ko'rsatkichi — jarima ballariga ta'sir qilmaydi`} data-testid="car-health">
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="flex items-center gap-1.5 text-white/70">
+          <Wrench className="size-3.5" /> Mashina holati
+        </span>
+        <span className="font-mono text-sm font-bold tabular-nums" style={{ color: healthTone(total) }}>
+          {total}%
+        </span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${total}%`, background: healthTone(total) }} />
+      </div>
+      <div className="mt-2 grid grid-cols-4 gap-1.5 text-[10px] text-white/55">
+        {(Object.keys(HEALTH_PARTS) as HealthPart[]).map((k) => {
+          const v = Math.round(health.parts[k]);
+          return (
+            <div key={k} className="min-w-0">
+              <div className="truncate">{PART_SHORT[k]}</div>
+              <div className="font-mono tabular-nums" style={{ color: v < 100 ? healthTone(v) : undefined }}>
+                {v}%
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

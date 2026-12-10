@@ -6,6 +6,7 @@
 import { dist, local, obbOverlap, toLocal, wrapAngle, type Frame, type OBB, type V2 } from "./math";
 import { createVehicle, getVehicleSpec, gearLabel, shiftAT, shiftMT, speedKmh, stepVehicle, type Gear, type VehicleState } from "./vehicle";
 import { createInput, updateInput, type ActionKey, type InputState } from "./input";
+import { CarHealth } from "./car-health";
 import { ExamEngine, type CarSnapshot, type EngineOptions, type Notice, type Signal } from "./exam-engine";
 import { heightAt, onRoad, type BuiltTrack } from "./track/builder";
 
@@ -44,6 +45,8 @@ export class SimCore {
   readonly prev = { x: 0, z: 0, h: 0, y: 0, pitch: 0, steer: 0, wheelSpin: 0 };
   /** Bosib o'tilgan konuslar (Rapier fizikasi tomonidan aniqlanadi) */
   readonly conesHit = new Set<string>();
+  /** Avtomobil sog'lig'i (%): o'quv ko'rsatkichi, jarima ballariga ta'sir qilmaydi */
+  readonly health = new CarHealth();
   readonly replay: ReplayFrame[] = [];
   /** UI uchun qisqa xabarlar (masalan, "Avval to'liq to'xtang") */
   hints: string[] = [];
@@ -196,6 +199,7 @@ export class SimCore {
       this.acc -= FIXED_DT;
       steps++;
     }
+    this.health.setCones(this.conesHit.size, this.t);
     // Imtihon dvigateli kadr chastotasida yangilanadi
     this.engine.update(this.snapshot());
     this.collisionIds = [];
@@ -237,6 +241,7 @@ export class SimCore {
     this.car = stepVehicle(this.car, { throttle: this.input.throttle, brake: this.input.brake, steer: this.input.steer, clutch: this.car.transmission === "MT" ? this.input.clutch : 0 }, dt, gradeInfo.grade);
     this.resolveCollisions();
     this.updateHeight();
+    this.health.step(dt, this.t, { car: this.car, throttle: this.input.throttle, brake: this.input.brake, clutch: this.car.transmission === "MT" ? this.input.clutch : 0 });
 
     // Burilish ishorasini avtomatik o'chirish (burilish tugagach)
     if ((this.signal === "left" || this.signal === "right") && Math.abs(this.car.v) > 0.5) {
@@ -302,7 +307,10 @@ export class SimCore {
         // Urilish yo'nalishidagi tezlik yo'qoladi (kichik qaytish bilan)
         const F = { x: Math.sin(this.car.h), z: Math.cos(this.car.h) };
         const into = -(F.x * mtv.x + F.z * mtv.z) * Math.sign(this.car.v);
-        if (into > 0) this.car = { ...this.car, v: -this.car.v * 0.15 };
+        if (into > 0) {
+          this.health.collision(Math.abs(this.car.v), this.t);
+          this.car = { ...this.car, v: -this.car.v * 0.15 };
+        }
       }
       if (!hit) break;
     }
@@ -348,7 +356,7 @@ export class SimCore {
 
   /** UI uchun to'plangan xabarlar va ovozlarni olish */
   drain() {
-    const out = { hints: this.hints, sounds: this.sounds, notices: this.notices };
+    const out = { hints: this.hints, sounds: this.sounds, notices: this.notices, health: this.health.drainWarnings() };
     this.hints = [];
     this.sounds = [];
     this.notices = [];

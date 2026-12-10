@@ -72,7 +72,7 @@ export function engineTorque(rpm: number, scale = 1): number {
   return 0;
 }
 
-function gearRatio(s: VehicleState): number {
+export function gearRatio(s: VehicleState): number {
   const CAR = s.spec;
   if (s.gear === "R") return -CAR.reverseRatio;
   if (s.gear === "P" || s.gear === "N") return 0;

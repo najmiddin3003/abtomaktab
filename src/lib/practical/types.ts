@@ -64,7 +64,16 @@ export const practicalFinishSchema = z.object({
     )
     .max(60),
   replay: z.array(replayFrame).max(30_000),
+  /** Avtomobil sog'lig'i (o'quv ko'rsatkichi, brauzerda hisoblanadi; jarima ballariga ta'sir qilmaydi) */
+  health: z
+    .object({
+      total: z.number().min(0).max(100),
+      parts: z.object({ engine: z.number().min(0).max(100), transmission: z.number().min(0).max(100), brakes: z.number().min(0).max(100), body: z.number().min(0).max(100) }),
+      causes: z.array(z.object({ code: z.string().regex(/^[A-Z_]{3,40}$/), lost: z.number().min(0).max(100) })).max(20),
+    })
+    .optional(),
 });
+export type CarHealthView = NonNullable<PracticalFinishInput["health"]>;
 export type PracticalFinishInput = z.infer<typeof practicalFinishSchema>;
 
 export interface PracticalResultView {
@@ -87,5 +96,7 @@ export interface PracticalResultView {
   events: { ruleCode: string; title: string; points: number; severity: string; tMs: number; x: number | null; z: number | null; exerciseCode: string | null; message: string | null }[];
   replay: [number, number, number, number, number, number][];
   verification: { issues: string[]; serverDetected: number };
+  /** Eski yozuvlarda yo'q */
+  health: CarHealthView | null;
   penaltySourceNote: string;
 }

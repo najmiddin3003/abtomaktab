@@ -28,6 +28,9 @@ test("3D simulyator: avtomobil GLB modeli yuklanadi", async ({ page }) => {
   await start.click();
   await expect(page.locator('canvas[data-car-model="glb"]')).toBeAttached({ timeout: 60_000 });
   await expect(page.getByRole("button", { name: "Pauza (Esc)" })).toBeVisible({ timeout: 60_000 });
+  // Avtomobil sog'lig'i paneli: boshida 100%
+  await expect(page.getByTestId("car-health")).toContainText("Mashina holati");
+  await expect(page.getByTestId("car-health")).toContainText("100%");
   expect(errors).toEqual([]);
 });
 

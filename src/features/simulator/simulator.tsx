@@ -21,7 +21,7 @@ import { createCarVisual, preloadCarModel, type CarVisual } from "./scene/car-mo
 import { CAR_MODEL_CREDIT } from "./credits";
 import { DRIVER_FOV, SimScene, type HeadLook } from "./scene/sim-scene";
 import { DEFAULT_VEHICLE, getVehicleSpec, isVehicleId, VEHICLE_IDS, VEHICLES, type VehicleId } from "./vehicles";
-import { CameraBadge, Cluster, ExercisePanel, Feed, FpsBadge, Minimap, SpeedLimitBadge, StopOverlay, type FeedItem } from "./ui/hud";
+import { CameraBadge, Cluster, ExercisePanel, Feed, FpsBadge, HealthPanel, Minimap, SpeedLimitBadge, StopOverlay, type FeedItem } from "./ui/hud";
 import { TouchControls } from "./ui/touch-controls";
 
 const ALL_CAMERAS: CameraMode[] = ["first", "third", "top", "free", "mirrorLeft", "mirrorRight", "rear"];
@@ -176,7 +176,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       abortedRef.current = false;
       head.current = { yaw: 0, pitch: -0.06, fov: DRIVER_FOV.initial };
       const cams = examMode ? (s.settings.examCameras as CameraMode[]) : ALL_CAMERAS;
-      useHud.getState().set({ camera: cams.includes("first") ? "first" : cams[0], finished: false, passed: null, totalExercises: coreRef.current.engine.exercises.length, completed: 0, penalty: 0, timeMs: 0, world: null });
+      useHud.getState().set({ camera: cams.includes("first") ? "first" : cams[0], finished: false, passed: null, totalExercises: coreRef.current.engine.exercises.length, completed: 0, penalty: 0, timeMs: 0, world: null, health: { total: 100, parts: { engine: 100, transmission: 100, brakes: 100, body: 100 } } });
       setSubmit({ state: "idle" });
       setRun({ session: s, track });
       setPaused(false);
@@ -201,6 +201,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       events: e.events.slice(0, 300).map((ev) => ({ code: ev.code, exerciseCode: ev.exerciseCode, module: ev.module, tMs: Math.round(ev.tMs), x: Math.round(ev.x * 100) / 100, z: Math.round(ev.z * 100) / 100, message: ev.message?.slice(0, 200) })),
       exercises: e.exercises.map((x) => ({ code: x.code, module: x.module, status: x.status, startedAtMs: x.startedAtMs === null ? null : Math.round(x.startedAtMs), finishedAtMs: x.finishedAtMs === null ? null : Math.round(x.finishedAtMs) })),
       replay: core.replay,
+      health: core.health.snapshot(),
     };
     const body = JSON.stringify(payload);
     const key = PENDING_PREFIX + run.session.id;
@@ -241,7 +242,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       if (audio) {
         audio.update({ engineOn: core.car.engineOn && !isPaused, rpm: core.car.rpm, throttle: core.input.throttle, speed: Math.abs(core.car.v), skid: core.input.brake > 0.9 && Math.abs(core.car.v) > 8 ? 0.4 : 0, horn: core.horn && !isPaused, beltWarn: !isPaused && core.car.engineOn && !core.belt && Math.abs(core.car.v) > 0.5, dt });
       }
-      const { hints, sounds, notices } = core.drain();
+      const { hints, sounds, notices, health } = core.drain();
       if (audio) {
         for (const s of sounds) {
           if (s === "starter") audio.starter();
@@ -252,6 +253,10 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
         }
       }
       for (const h of hints) pushFeed("warning", h);
+      for (const h of health) {
+        audio?.beep(520, 0.12, 0.08, "triangle");
+        pushFeed("warning", `Mashina holati: ${h}`, 7000);
+      }
       for (const n of notices) {
         switch (n.kind) {
           case "exam-start":
@@ -316,6 +321,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
           world: { ...e.world, emergency: { ...e.world.emergency } },
           car: { x: core.car.x, z: core.car.z, h: core.car.h },
           clutch: core.input.clutch,
+          health: { total: core.health.total, parts: { ...core.health.parts } },
           fps: f.fps,
           finished: e.finished,
           passed: e.passed,
@@ -513,6 +519,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute left-3 top-3 flex flex-col gap-2">
           <ExercisePanel examMode={examMode} failThreshold={s.settings.failThreshold} durationMs={mode === "TRAINING" ? null : mode === "EXERCISE" ? 15 * 60_000 : s.settings.durationMinutes * 60_000} />
+          <HealthPanel />
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="warning" className="pointer-events-auto">
               O&apos;quv simulyatori · {MODE_TITLE[mode]}
@@ -796,7 +803,7 @@ function FinishOverlay({ core, run, mode, submit, onRetrySubmit, onRestart, back
         <div>
           <h2 className="text-xl font-bold">{mode === "TRAINING" ? "Mashg'ulot yakunlandi" : passed ? (examMode ? "Imtihondan o'tdingiz" : "Mashq muvaffaqiyatli bajarildi") : examMode ? "Imtihondan o'tilmadi" : exerciseIncomplete ? "Mashq yakunlanmadi" : "Mashq xatolar bilan bajarildi"}</h2>
           <p className="mt-0.5 text-sm text-white/60">
-            {e.finishReason} · {formatMs(core.t)} · {penalty} jarima balli
+            {e.finishReason} · {formatMs(core.t)} · {penalty} jarima balli · mashina holati {Math.round(core.health.total)}%
           </p>
         </div>
       </div>
