@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Box, Camera, CarFront, Gauge, Keyboard, ListChecks, Monitor, PlayCircle, Smartphone } from "lucide-react";
+import { Box, Camera, CarFront, Cog, Gauge, Keyboard, ListChecks, Monitor, PlayCircle, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Kbd, Notice, PageHeader } from "@/components/ui/misc";
@@ -21,11 +21,12 @@ export default async function PracticalPage() {
   return (
     <div>
       <PageHeader eyebrow="3D amaliyot" title="Avtodromda virtual mashg'ulot" description="Haqiqiy o'lchamdagi avtodrom, salon ichidan ko'rinish, real vaqtdagi oynalar va fizika. Mustaqil o'quv simulyatori — rasmiy imtihon o'rnini bosmaydi." />
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { href: "/simulator?mode=TRAINING", icon: CarFront, title: "Erkin mashg'ulot", text: "Butun marshrut bo'ylab cheklovsiz harakatlaning. Xatolar tushuntiriladi.", cta: "Boshlash" },
           { href: "/practical/exercises", icon: ListChecks, title: "Alohida mashqlar", text: "12 ta mashqdan birini tanlab, alohida takrorlang.", cta: "Mashqni tanlash" },
           { href: "/practical/exam", icon: Gauge, title: "Amaliy imtihon", text: "Barcha mashqlar ketma-ket, vaqt va jarima ballari bilan.", cta: "Imtihon haqida" },
+          { href: "/practical/gearbox", icon: Cog, title: "Uzatmalar trenajori", text: "Mexanika dastagi (H-sxema), mufta va pedallar: 1→5 va 5→1 almashtirishni yordam bilan mashq qilish.", cta: "Mashq qilish" },
         ].map((c) => (
           <Card key={c.href} className="flex flex-col p-6">
             <c.icon className="size-6 text-primary" />

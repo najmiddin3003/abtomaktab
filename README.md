@@ -43,6 +43,11 @@ B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'qu
   - pedal yoki rul tugmasini bossangiz, boshqaruv darhol sizga o'tadi; avtopilot ishlatilgan urinish natijada belgilanadi va "o'tdi" hisoblanmaydi
 
   Unit testlar botni 3 avtomobil × 2 uzatma qutisida butun marshrutdan o'tkazadi: 12/12 mashq, 0 jarima ball, chiziq bosilmaydi, konuslargacha ≥ 20 sm (`tests/unit/autopilot.test.ts`).
+- **Uzatmalar qutisi trenajori** (`/practical/gearbox`) — haqiqiy mexanikadagidek H-sxemali dastak (sichqoncha/barmoq yoki strelkalar), mufta, tormoz va gaz pedallari, priborlar:
+  - mashqlar: dastak sxemasini yodlash (chaqirilgan uzatmani topish), yuqoriga 1→5, pastga 5→1 va to'xtash, erkin mashq
+  - har bir qadamda yordam (qaysi pedal, dastakni qaysi tomonga, qaysi aylanish/tezlikda), xatolar tushuntiriladi: mufta bosilmagan ("xirillash"), uzatma o'tkazib yuborildi, tezlikka mos bo'lmagan past uzatma, qizil zona, dvigatel bo'g'ildi yoki o'chdi
+  - qaysi tezlikda qaysi uzatma jadvali (tanlangan avtomobil bo'yicha); fizika simulyator bilan bir xil
+  - 3D simulyatorda ham (mexanikada) ekrandagi dastak bilan uzatma almashtirish mumkin
 - 7 kamera rejimi: haydovchi o'rni, orqadan, yuqoridan, erkin, chap oyna, o'ng oyna, salon oynasi.
 - Avtomat (AT) va mexanik (MT) uzatmalar qutisi.
 - Avtodromda 12 ta mashq: estakada, parallel to'xtash, garaj, svetofor, temir yo'l kesishmasi va boshqalar. Avtodrom konfiguratsiyasi alohida faylda (`src/features/simulator/track/default-track.ts`) va admin paneldan tahrirlanadi.
@@ -248,9 +253,9 @@ To'liq sxema: `prisma/schema.prisma`.
 
 ```bash
 npm run typecheck
-npm test                 # Vitest: 86 ta test
+npm test                 # Vitest: 96 ta test
 npm run build
-npm run test:e2e         # Playwright: 33 ta test (production server 3100-portda avtomatik ishga tushadi)
+npm run test:e2e         # Playwright: 36 ta test (production server 3100-portda avtomatik ishga tushadi)
 ```
 
 **Unit testlar** quyidagilarni qamraydi:

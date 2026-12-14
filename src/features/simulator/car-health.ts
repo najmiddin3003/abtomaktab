@@ -74,6 +74,7 @@ export class CarHealth {
   private readonly lastDamage = new Map<HealthCause, number>();
   /** O'qilmagan ogohlantirishlar (UI uchun) */
   private warnings: string[] = [];
+  private warnedCauses: HealthCause[] = [];
   private clutchHeldMs = 0;
   private revvingMs = 0;
   private cones = 0;
@@ -105,6 +106,7 @@ export class CarHealth {
     if (last === undefined || tMs - last > COOLDOWN_MS) {
       this.lastWarn.set(cause, tMs);
       this.warnings.push(`${HEALTH_CAUSES[cause].title}. ${HEALTH_CAUSES[cause].advice}`);
+      this.warnedCauses.push(cause);
     }
   }
 
@@ -181,6 +183,13 @@ export class CarHealth {
     const w = this.warnings;
     this.warnings = [];
     return w;
+  }
+
+  /** Ogohlantirish berilgan sabablar (kodlar) — mashq trenajori xatolarni shu bo'yicha qayd etadi */
+  drainCauses(): HealthCause[] {
+    const c = this.warnedCauses;
+    this.warnedCauses = [];
+    return c;
   }
 
   snapshot(): HealthSnapshot {

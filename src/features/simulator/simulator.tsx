@@ -23,6 +23,8 @@ import { DRIVER_FOV, SimScene, type HeadLook } from "./scene/sim-scene";
 import { DEFAULT_VEHICLE, getVehicleSpec, isVehicleId, VEHICLE_IDS, VEHICLES, type VehicleId } from "./vehicles";
 import { AutopilotPanel, CameraBadge, Cluster, ExercisePanel, Feed, FpsBadge, HealthPanel, Minimap, SpeedLimitBadge, StopOverlay, type FeedItem } from "./ui/hud";
 import { TouchControls } from "./ui/touch-controls";
+import { HShifter } from "./ui/h-shifter";
+import type { LeverGear } from "./gearbox";
 
 const ALL_CAMERAS: CameraMode[] = ["first", "third", "top", "free", "mirrorLeft", "mirrorRight", "rear"];
 const MODE_TITLE: Record<PracticalModeT, string> = {
@@ -72,6 +74,17 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
   const settings = useSimSettings();
   const camera = useHud((s) => s.camera);
   const botOn = useHud((s) => s.bot !== null);
+  const hudGear = useHud((s) => s.gear);
+  const leverGear: LeverGear = hudGear === "R" ? "R" : /^[1-5]$/.test(hudGear) ? (Number(hudGear) as 1) : "N";
+  // Ekrandagi dastak: uzatma simulyator qoidalari bo'yicha (mufta bosilmasa — kirmaydi)
+  const shiftByLever = useCallback((g: LeverGear) => {
+    const c = coreRef.current;
+    if (!c || c.autopilot) return false;
+    c.action(g === "N" ? "gearN" : g === "R" ? "gearR" : (`gear${g}` as "gear1"));
+    const ok = String(c.car.gear) === String(g);
+    if (ok) useHud.getState().set({ gear: c.gear });
+    return ok;
+  }, []);
 
   const coreRef = useRef<SimCore | null>(null);
   const visualRef = useRef<CarVisual>(createCarVisual());
@@ -591,7 +604,12 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
             <Cluster transmission={s.transmission} />
           </div>
         )}
-        {!touch && camera === "first" && <p className="absolute bottom-3 left-3 max-w-56 text-[11px] leading-snug text-white/50">Atrofga qarash: sichqonchani bosib suring. Yaqinlashtirish: g&apos;ildirakni aylantiring. Qayta tiklash: ikki marta bosing.</p>}
+        {!touch && s.transmission === "MT" && (
+          <div className="pointer-events-auto absolute bottom-3 left-3 rounded-2xl border border-white/10 bg-[#080C14]/70 p-1 backdrop-blur-md" title="Uzatmalar dastagi: mufta (Shift) bosilgan holda sichqoncha bilan suring">
+            <HShifter gear={leverGear} onShift={shiftByLever} size={112} disabled={botOn || paused} label="Uzatmalar dastagi (simulyator)" />
+          </div>
+        )}
+        {!touch && camera === "first" && <p className={cn("absolute left-3 max-w-56 text-[11px] leading-snug text-white/50", s.transmission === "MT" ? "bottom-[142px]" : "bottom-3")}>Atrofga qarash: sichqonchani bosib suring. Yaqinlashtirish: g&apos;ildirakni aylantiring. Qayta tiklash: ikki marta bosing.</p>}
       </div>
       {touch && stage === "running" && <TouchControls coreRef={coreRef} transmission={s.transmission} onCamera={cycleCamera} onPause={() => setPaused(true)} />}
       {touch && (
