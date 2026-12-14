@@ -59,3 +59,27 @@ test("/practical: 3D model mualliflik ma'lumoti (CC BY)", async ({ page }) => {
   await expect(card.getByRole("link", { name: /MMC Works/ })).toHaveAttribute("href", "https://sketchfab.com/mmcworks");
   await expect(card.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute("href", /creativecommons\.org\/licenses\/by\/4\.0/);
 });
+
+test("3D simulyator: avtopilot (M) — bot boshqaradi, rul va pedallar ko'rinadi", async ({ page }) => {
+  test.slow();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/simulator?mode=TRAINING");
+  const start = page.getByRole("button", { name: "Boshlash" });
+  await expect(start).toBeEnabled({ timeout: 30_000 });
+  await start.click();
+  await expect(page.getByRole("button", { name: "Pauza (Esc)" })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Avtopilot (M)" }).click();
+  const panel = page.getByTestId("autopilot-panel");
+  // HUD ~10 Hz da yangilanadi; dasturiy rendererda kadrlar sekin — kutish vaqti kattaroq
+  await expect(panel).toBeVisible({ timeout: 20_000 });
+  await expect(panel).toContainText("Avtopilot boshqarmoqda");
+  await expect(panel).toContainText("Tormoz");
+  await expect(panel).toContainText("Gaz");
+  // Bot ishga tushirish ketma-ketligini bajaradi (kamar, dvigatel...)
+  await expect(page.getByTestId("autopilot-task")).not.toHaveText("", { timeout: 10_000 });
+  // M — o'chirish: boshqaruv haydovchiga qaytadi
+  await page.keyboard.press("m");
+  await expect(panel).toBeHidden({ timeout: 20_000 });
+  expect(errors).toEqual([]);
+});

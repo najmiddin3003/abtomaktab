@@ -61,11 +61,17 @@ export interface HealthInput {
 }
 
 const COOLDOWN_MS = 9000;
+/** Uzluksiz sabab bo'yicha ogohlantirish chegarasi (uzel foizi) */
+const WARN_AT = 0.6;
+/** Bir martalik hodisalar — darhol ogohlantiriladi */
+const INSTANT = new Set<HealthCause>(["STALL", "COLLISION", "CONE", "BAD_DOWNSHIFT"]);
 
 export class CarHealth {
   readonly parts: Record<HealthPart, number> = { engine: 100, transmission: 100, brakes: 100, body: 100 };
   private readonly lost = new Map<HealthCause, number>();
   private readonly lastWarn = new Map<HealthCause, number>();
+  private readonly pending = new Map<HealthCause, number>();
+  private readonly lastDamage = new Map<HealthCause, number>();
   /** O'qilmagan ogohlantirishlar (UI uchun) */
   private warnings: string[] = [];
   private clutchHeldMs = 0;
@@ -78,13 +84,23 @@ export class CarHealth {
     return Math.max(0, Math.min(100, t));
   }
 
-  /** Zarar: `amount` — shu uzelning foizi */
+  /**
+   * Zarar: `amount` — shu uzelning foizi. Uzluksiz sabablar (sirpanish, qizil zona...) bo'yicha ogohlantirish
+   * zarar sezilarli yig'ilganda beriladi — oddiy qo'zg'alishdagi qisqa sirpanish ogohlantirmaydi.
+   */
   damage(cause: HealthCause, amount: number, tMs: number) {
     if (amount <= 0) return;
     const part = HEALTH_CAUSES[cause].part;
     const before = this.parts[part];
     this.parts[part] = Math.max(0, before - amount);
     this.lost.set(cause, (this.lost.get(cause) ?? 0) + (before - this.parts[part]) * HEALTH_PARTS[part].weight);
+    // Yig'ilish: 3 s dan ortiq tanaffus bo'lsa — qaytadan (alohida qisqa holatlar qo'shilib ketmasin)
+    const lastT = this.lastDamage.get(cause);
+    this.lastDamage.set(cause, tMs);
+    const pending = (lastT !== undefined && tMs - lastT > 3000 ? 0 : (this.pending.get(cause) ?? 0)) + amount;
+    this.pending.set(cause, pending);
+    if (!INSTANT.has(cause) && pending < WARN_AT) return;
+    this.pending.set(cause, 0);
     const last = this.lastWarn.get(cause);
     if (last === undefined || tMs - last > COOLDOWN_MS) {
       this.lastWarn.set(cause, tMs);
@@ -116,7 +132,8 @@ export class CarHealth {
           if (engaged > 0.1 && engaged < 0.92) {
             const half = 4 * engaged * (1 - engaged);
             const slip = Math.min(1, Math.abs(c.rpm - coupled) / Math.max(c.rpm, 1));
-            this.damage("CLUTCH_SLIP", 0.5 * half * slip * (c.rpm / 2000) * dt, tMs);
+            // Yeyilish uzatilayotgan quvvatga bog'liq: kam gaz bilan sekin sirpantirish (parkovka) — deyarli zararsiz
+            this.damage("CLUTCH_SLIP", 0.9 * half * slip * (c.rpm / 2000) * (x.throttle + 0.05) * dt, tMs);
           }
           // Noto'g'ri past uzatma: ulanganda dvigatel chegaradan oshib aylanadi
           if (engaged > 0.5 && coupled > CAR.maxRpm * 1.02) this.damage("BAD_DOWNSHIFT", 6 * dt * Math.min(3, coupled / CAR.maxRpm), tMs);

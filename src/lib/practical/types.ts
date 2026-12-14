@@ -72,6 +72,8 @@ export const practicalFinishSchema = z.object({
       causes: z.array(z.object({ code: z.string().regex(/^[A-Z_]{3,40}$/), lost: z.number().min(0).max(100) })).max(20),
     })
     .optional(),
+  /** Shu urinishda avtopilot ishlatilganmi (faqat o'quv rejimlarida mumkin) */
+  autopilot: z.boolean().optional(),
 });
 export type CarHealthView = NonNullable<PracticalFinishInput["health"]>;
 export type PracticalFinishInput = z.infer<typeof practicalFinishSchema>;
@@ -98,5 +100,6 @@ export interface PracticalResultView {
   verification: { issues: string[]; serverDetected: number };
   /** Eski yozuvlarda yo'q */
   health: CarHealthView | null;
+  autopilotUsed: boolean;
   penaltySourceNote: string;
 }

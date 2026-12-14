@@ -51,7 +51,7 @@ describe("Avtomobil sog'lig'i", () => {
       c.input.clutch = 0.5;
     });
     const snap = c.health.snapshot();
-    expect(snap.parts.transmission).toBeLessThan(97);
+    expect(snap.parts.transmission).toBeLessThan(98.5);
     expect(snap.causes.map((x) => x.code)).toContain("CLUTCH_SLIP");
     expect(c.drain().health.some((w) => w.startsWith(HEALTH_CAUSES.CLUTCH_SLIP.title))).toBe(true);
   });

@@ -36,6 +36,13 @@ B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'qu
   - kuzov: to'siqqa urilish (tezlikka bog'liq), konusga tegish
 
   Umumiy foiz va uzellar HUD'da, sabablar va maslahatlar natija sahifasida ko'rsatiladi (`src/features/simulator/car-health.ts`).
+- **O'quv avtopiloti (bot)** — `M` tugmasi yoki HUD'dagi tugma bilan yoqiladi (faqat erkin mashg'ulot va alohida mashqda; imtihonda yo'q). Bot butun marshrutni o'zi haydaydi va har bir harakatini izohlaydi: ekranda rul burchagi, gaz/tormoz/mufta pedallari, uzatma va ishoralar ko'rinadi.
+  - ishga tushirish tartibi (eshik, kamar, tormoz/mufta + dvigatel, uzatma, chap ishora, qo'l tormozi)
+  - piyodaga yo'l berish, estakadada to'xtash va orqaga ketmasdan qo'zg'alish (mexanikada qo'l tormozi usuli), tor yo'lakda 90° burilish, svetofor, ilon izi, parallel to'xtash (orqaga kirish va chiqish), temir yo'l, tezlanish, favqulodda tormoz, qayrilib olish, finish
+  - mexanikada: mufta bilan qo'zg'alish, sekin yurishda muftani sirpantirish, aylanishlar bo'yicha uzatma almashtirish
+  - pedal yoki rul tugmasini bossangiz, boshqaruv darhol sizga o'tadi; avtopilot ishlatilgan urinish natijada belgilanadi va "o'tdi" hisoblanmaydi
+
+  Unit testlar botni 3 avtomobil × 2 uzatma qutisida butun marshrutdan o'tkazadi: 12/12 mashq, 0 jarima ball, chiziq bosilmaydi, konuslargacha ≥ 20 sm (`tests/unit/autopilot.test.ts`).
 - 7 kamera rejimi: haydovchi o'rni, orqadan, yuqoridan, erkin, chap oyna, o'ng oyna, salon oynasi.
 - Avtomat (AT) va mexanik (MT) uzatmalar qutisi.
 - Avtodromda 12 ta mashq: estakada, parallel to'xtash, garaj, svetofor, temir yo'l kesishmasi va boshqalar. Avtodrom konfiguratsiyasi alohida faylda (`src/features/simulator/track/default-track.ts`) va admin paneldan tahrirlanadi.
@@ -241,9 +248,9 @@ To'liq sxema: `prisma/schema.prisma`.
 
 ```bash
 npm run typecheck
-npm test                 # Vitest: 79 ta test
+npm test                 # Vitest: 86 ta test
 npm run build
-npm run test:e2e         # Playwright: 32 ta test (production server 3100-portda avtomatik ishga tushadi)
+npm run test:e2e         # Playwright: 33 ta test (production server 3100-portda avtomatik ishga tushadi)
 ```
 
 **Unit testlar** quyidagilarni qamraydi:

@@ -67,6 +67,8 @@ export interface HudState {
   clutch: number;
   /** Avtomobil sog'lig'i (%): umumiy va uzellar bo'yicha */
   health: { total: number; parts: Record<HealthPart, number> };
+  /** Avtopilot holati (yoqilmagan bo'lsa — null): nima qilayotgani va boshqaruv organlari */
+  bot: { task: string; detail: string; wheelDeg: number; throttle: number; brake: number; clutch: number } | null;
   set: (p: Partial<Omit<HudState, "set">>) => void;
 }
 
@@ -98,5 +100,6 @@ export const useHud = create<HudState>()((set) => ({
   passed: null,
   clutch: 0,
   health: { total: 100, parts: { engine: 100, transmission: 100, brakes: 100, body: 100 } },
+  bot: null,
   set: (p) => set(p),
 }));

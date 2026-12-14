@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowBigLeft, ArrowBigRight, CarFront, CheckCircle2, CircleParking, DoorOpen, Gauge, Info, Lightbulb, Power, ShieldAlert, Wrench, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowBigLeft, ArrowBigRight, Bot, CarFront, CheckCircle2, CircleParking, DoorOpen, Gauge, Info, Lightbulb, Power, ShieldAlert, Wrench, XCircle } from "lucide-react";
 import { cn, formatMs } from "@/lib/utils";
 import { useHud, useSimSettings, CAMERA_LABELS } from "../store";
 import { EXERCISE_HINTS, EXERCISE_TITLES, type ExerciseCode } from "../track/types";
@@ -81,6 +81,65 @@ export function HealthPanel() {
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/** Avtopilot paneli: bot nima qilayotgani, rul burchagi va pedallar (o'rganish uchun) */
+export function AutopilotPanel({ transmission }: { transmission: "AT" | "MT" }) {
+  const bot = useHud((s) => s.bot);
+  const gear = useHud((s) => s.gear);
+  const signal = useHud((s) => s.signal);
+  const blink = useHud((s) => s.blink);
+  if (!bot) return null;
+  const pedals: { key: string; label: string; value: number; color: string }[] = [
+    ...(transmission === "MT" ? [{ key: "clutch", label: "Mufta", value: bot.clutch, color: "#60A5FA" }] : []),
+    { key: "brake", label: "Tormoz", value: bot.brake, color: "#EF4444" },
+    { key: "gas", label: "Gaz", value: bot.throttle, color: "#22C55E" },
+  ];
+  const deg = Math.round(bot.wheelDeg);
+  return (
+    <div className="pointer-events-auto w-[min(92vw,300px)] rounded-2xl border border-[#2563EB]/40 bg-[#080C14]/85 p-3 text-[#F8FAFC] backdrop-blur-md" data-testid="autopilot-panel">
+      <div className="flex items-center gap-2 text-xs font-semibold text-[#60A5FA]">
+        <Bot className="size-4" /> Avtopilot boshqarmoqda
+        <span className="ml-auto font-mono text-[10px] text-white/45">M — o&apos;chirish</span>
+      </div>
+      <div className="mt-1.5 text-sm font-semibold leading-snug" data-testid="autopilot-task">
+        {bot.task}
+      </div>
+      {bot.detail && <p className="mt-0.5 text-xs leading-snug text-white/65">{bot.detail}</p>}
+      <div className="mt-3 flex items-end gap-4">
+        <div className="flex flex-col items-center">
+          <svg viewBox="-50 -50 100 100" className="size-[72px]" style={{ transform: `rotate(${-deg}deg)`, transition: "transform 90ms linear" }} aria-label={`Rul ${deg}°`}>
+            <circle r="42" fill="none" stroke="#CBD5E1" strokeWidth="8" />
+            <circle r="11" fill="#CBD5E1" />
+            <path d="M -42 4 L -11 4 M 11 4 L 42 4 M 0 11 L 0 42" stroke="#CBD5E1" strokeWidth="7" strokeLinecap="round" />
+            <path d="M -6 -46 L 6 -46" stroke="#F59E0B" strokeWidth="6" strokeLinecap="round" />
+          </svg>
+          <div className="mt-1 font-mono text-[10px] tabular-nums text-white/60">
+            Rul {deg > 0 ? `${deg}° ←` : deg < 0 ? `→ ${-deg}°` : "0°"}
+          </div>
+        </div>
+        <div className="flex flex-1 items-end justify-around gap-2">
+          {pedals.map((p) => (
+            <div key={p.key} className="flex flex-col items-center gap-1">
+              <div className="relative h-16 w-5 overflow-hidden rounded-md bg-white/10">
+                <div className="absolute inset-x-0 bottom-0 rounded-md transition-[height] duration-100" style={{ height: `${Math.round(p.value * 100)}%`, background: p.color }} />
+              </div>
+              <div className="text-[10px] text-white/70">{p.label}</div>
+              <div className="font-mono text-[10px] tabular-nums text-white/50">{Math.round(p.value * 100)}%</div>
+            </div>
+          ))}
+          <div className="flex flex-col items-center gap-1">
+            <div className="grid h-9 min-w-9 place-items-center rounded-lg bg-white/10 px-1.5 text-lg font-extrabold">{gear}</div>
+            <div className="flex gap-0.5">
+              <ArrowBigLeft className={cn("size-4", (signal === "left" || signal === "hazard") && blink ? "text-[#22C55E]" : "text-white/15")} />
+              <ArrowBigRight className={cn("size-4", (signal === "right" || signal === "hazard") && blink ? "text-[#22C55E]" : "text-white/15")} />
+            </div>
+            <div className="text-[10px] text-white/50">Uzatma</div>
+          </div>
+        </div>
       </div>
     </div>
   );

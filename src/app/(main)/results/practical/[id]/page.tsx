@@ -42,7 +42,7 @@ export default async function PracticalResultPage({ params }: { params: Promise<
       <PageHeader
         eyebrow={`Amaliy natija · № ${shortId(v.id)}`}
         title={title}
-        description={`${formatDate(v.startedAt)} · ${v.track.name} (v${v.track.version}) · ${getVehicleSpec(v.vehicle).name}, ${v.transmission === "AT" ? "avtomat" : "mexanik"} uzatma`}
+        description={`${formatDate(v.startedAt)} · ${v.track.name} (v${v.track.version}) · ${getVehicleSpec(v.vehicle).name}, ${v.transmission === "AT" ? "avtomat" : "mexanik"} uzatma${v.autopilotUsed ? " · avtopilot ishlatilgan" : ""}`}
         actions={
           <>
             {v.resultId && (

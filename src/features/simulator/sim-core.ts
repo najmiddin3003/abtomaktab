@@ -7,6 +7,7 @@ import { dist, local, obbOverlap, toLocal, wrapAngle, type Frame, type OBB, type
 import { createVehicle, getVehicleSpec, gearLabel, shiftAT, shiftMT, speedKmh, stepVehicle, type Gear, type VehicleState } from "./vehicle";
 import { createInput, updateInput, type ActionKey, type InputState } from "./input";
 import { CarHealth } from "./car-health";
+import { Autopilot } from "./autopilot";
 import { ExamEngine, type CarSnapshot, type EngineOptions, type Notice, type Signal } from "./exam-engine";
 import { heightAt, onRoad, type BuiltTrack } from "./track/builder";
 
@@ -47,6 +48,10 @@ export class SimCore {
   readonly conesHit = new Set<string>();
   /** Avtomobil sog'lig'i (%): o'quv ko'rsatkichi, jarima ballariga ta'sir qilmaydi */
   readonly health = new CarHealth();
+  /** O'quv avtopiloti (yoqilgan bo'lsa — har bir fizika qadamidan oldin boshqaradi) */
+  autopilot: Autopilot | null = null;
+  /** Shu sessiyada avtopilot ishlatildimi (natijada ko'rsatiladi) */
+  autopilotUsed = false;
   readonly replay: ReplayFrame[] = [];
   /** UI uchun qisqa xabarlar (masalan, "Avval to'liq to'xtang") */
   hints: string[] = [];
@@ -57,7 +62,7 @@ export class SimCore {
   private signalTurned = false;
   private lastRec = -1e9;
   private acc = 0;
-  private collisionIds: string[] = [];
+  collisionIds: string[] = [];
 
   constructor(track: BuiltTrack, opts: SimCoreOptions) {
     this.track = track;
@@ -195,6 +200,7 @@ export class SimCore {
     let steps = 0;
     while (this.acc >= FIXED_DT && steps < 24) {
       this.savePrev();
+      this.autopilot?.update(FIXED_DT);
       this.step(FIXED_DT);
       this.acc -= FIXED_DT;
       steps++;
@@ -205,6 +211,17 @@ export class SimCore {
     this.collisionIds = [];
     this.notices.push(...this.engine.drainNotices());
     this.record();
+  }
+
+  /** Avtopilotni yoqish/o'chirish */
+  setAutopilot(on: boolean) {
+    if (on && !this.autopilot && !this.engine.finished) {
+      this.autopilot = new Autopilot(this);
+      this.autopilotUsed = true;
+    } else if (!on && this.autopilot) {
+      this.autopilot.release();
+      this.autopilot = null;
+    }
   }
 
   /** Oldingi va joriy qadam orasidagi ulush (0..1): ko'rinishni interpolyatsiya qilish uchun */

@@ -22,6 +22,7 @@ interface StoredReplay {
   serverDetected?: number;
   finishReason?: string;
   health?: PracticalFinishInput["health"];
+  autopilot?: boolean;
 }
 
 /** Faol trassa (standart), jarima qoidalari va sozlamalar */
@@ -165,6 +166,11 @@ export async function finishPracticalSession(sessionId: string, userId: string, 
   let passed: boolean | null = null;
   if (mode === "EXAM" || mode === "FULL") passed = !v.fatal && !input.aborted && allCompleted && penaltyTotal < settings.failThreshold;
   else if (mode === "EXERCISE") passed = !v.fatal && !input.aborted && allCompleted && penaltyTotal === 0;
+  // Avtopilot bilan bajarilgan urinish "o'tdi" hisoblanmaydi (imtihonda umuman taqiqlangan)
+  if (input.autopilot === true && passed !== null) {
+    passed = false;
+    issues.push(mode === "EXAM" || mode === "FULL" ? "Imtihonda avtopilot ishlatilgan — natija hisoblanmaydi." : "Mashq avtopilot yordamida bajarilgan — o'quv namoyishi sifatida saqlandi.");
+  }
 
   if (events.length) {
     await prisma.practicalEvent.createMany({
@@ -176,7 +182,7 @@ export async function finishPracticalSession(sessionId: string, userId: string, 
   }
   if (exRows.length) await prisma.practicalExercise.createMany({ data: exRows.map(({ module: _m, ...r }) => r) });
 
-  const replay: StoredReplay = { ...stored, frames: input.replay, issues, serverDetected: v.extraEvents.length, finishReason: input.reason, health: input.health };
+  const replay: StoredReplay = { ...stored, frames: input.replay, issues, serverDetected: v.extraEvents.length, finishReason: input.reason, health: input.health, autopilot: input.autopilot === true };
   await prisma.practicalSession.update({
     where: { id: s.id },
     data: { durationMs: input.durationMs, penaltyTotal, passed, replay: replay as unknown as Prisma.InputJsonValue },
@@ -243,6 +249,7 @@ export async function getPracticalResultView(id: string, viewer: { id: string; r
     replay: stored.frames ?? [],
     verification: { issues: stored.issues ?? [], serverDetected: stored.serverDetected ?? 0 },
     health: stored.health ?? null,
+    autopilotUsed: stored.autopilot === true,
     penaltySourceNote: PENALTY_SOURCE_NOTE,
   };
 }

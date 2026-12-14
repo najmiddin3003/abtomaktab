@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
-import { AlertTriangle, ArrowLeft, Camera, CheckCircle2, Expand, Loader2, Pause, Play, RotateCcw, Volume2, VolumeX, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Bot, Camera, CheckCircle2, Expand, Loader2, Pause, Play, RotateCcw, Volume2, VolumeX, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Kbd, Notice, Select, Skeleton } from "@/components/ui/misc";
 import { Dialog, Slider, Switch } from "@/components/ui/overlay";
@@ -21,7 +21,7 @@ import { createCarVisual, preloadCarModel, type CarVisual } from "./scene/car-mo
 import { CAR_MODEL_CREDIT } from "./credits";
 import { DRIVER_FOV, SimScene, type HeadLook } from "./scene/sim-scene";
 import { DEFAULT_VEHICLE, getVehicleSpec, isVehicleId, VEHICLE_IDS, VEHICLES, type VehicleId } from "./vehicles";
-import { CameraBadge, Cluster, ExercisePanel, Feed, FpsBadge, HealthPanel, Minimap, SpeedLimitBadge, StopOverlay, type FeedItem } from "./ui/hud";
+import { AutopilotPanel, CameraBadge, Cluster, ExercisePanel, Feed, FpsBadge, HealthPanel, Minimap, SpeedLimitBadge, StopOverlay, type FeedItem } from "./ui/hud";
 import { TouchControls } from "./ui/touch-controls";
 
 const ALL_CAMERAS: CameraMode[] = ["first", "third", "top", "free", "mirrorLeft", "mirrorRight", "rear"];
@@ -71,6 +71,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
   const [exitOpen, setExitOpen] = useState(false);
   const settings = useSimSettings();
   const camera = useHud((s) => s.camera);
+  const botOn = useHud((s) => s.bot !== null);
 
   const coreRef = useRef<SimCore | null>(null);
   const visualRef = useRef<CarVisual>(createCarVisual());
@@ -202,6 +203,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       exercises: e.exercises.map((x) => ({ code: x.code, module: x.module, status: x.status, startedAtMs: x.startedAtMs === null ? null : Math.round(x.startedAtMs), finishedAtMs: x.finishedAtMs === null ? null : Math.round(x.finishedAtMs) })),
       replay: core.replay,
       health: core.health.snapshot(),
+      autopilot: core.autopilotUsed,
     };
     const body = JSON.stringify(payload);
     const key = PENDING_PREFIX + run.session.id;
@@ -253,7 +255,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
         }
       }
       for (const h of hints) pushFeed("warning", h);
-      for (const h of health) {
+      for (const h of core.autopilot ? [] : health) {
         audio?.beep(520, 0.12, 0.08, "triangle");
         pushFeed("warning", `Mashina holati: ${h}`, 7000);
       }
@@ -322,6 +324,9 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
           car: { x: core.car.x, z: core.car.z, h: core.car.h },
           clutch: core.input.clutch,
           health: { total: core.health.total, parts: { ...core.health.parts } },
+          bot: core.autopilot
+            ? { task: core.autopilot.task, detail: core.autopilot.detail, wheelDeg: (core.car.steer * 14 * 180) / Math.PI, throttle: core.input.throttle, brake: core.input.brake, clutch: core.car.transmission === "MT" ? core.input.clutch : 0 }
+            : null,
           fps: f.fps,
           finished: e.finished,
           passed: e.passed,
@@ -348,6 +353,20 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
     else void document.documentElement.requestFullscreen?.().catch(() => undefined);
   }, []);
 
+  // --- Avtopilot (faqat o'quv rejimlarida; imtihonda — yo'q) ---
+  const autopilotAllowed = mode === "TRAINING" || mode === "EXERCISE";
+  const toggleAutopilot = useCallback(
+    (on?: boolean) => {
+      const c = coreRef.current;
+      if (!c || !autopilotAllowed) return;
+      const next = on ?? !c.autopilot;
+      c.setAutopilot(next);
+      useHud.getState().set({ bot: null });
+      pushFeed("info", next ? "Avtopilot yoqildi: bot o'zi boshqaradi — rul va pedallarni kuzating. Pedal yoki rulni bossangiz, boshqaruv sizga o'tadi." : "Avtopilot o'chirildi — boshqaruv sizda.", 6000);
+    },
+    [autopilotAllowed, pushFeed],
+  );
+
   // --- Klaviatura ---
   useEffect(() => {
     if (stage !== "running") return;
@@ -355,6 +374,8 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       const c = coreRef.current;
       if (!c) return false;
       const i = c.input;
+      // Avtopilot paytida pedal yoki rul tugmasi bosilsa — boshqaruv haydovchiga o'tadi
+      if (down && c.autopilot && ["KeyW", "ArrowUp", "KeyS", "ArrowDown", "KeyA", "ArrowLeft", "KeyD", "ArrowRight", "ShiftLeft", "ShiftRight"].includes(code)) toggleAutopilot(false);
       switch (code) {
         case "KeyW":
         case "ArrowUp":
@@ -397,7 +418,10 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       if (a === "pause") return setPaused((p) => !p);
       if (a === "fullscreen") return toggleFullscreen();
       if (a === "camera") return cycleCamera();
+      if (a === "autopilot") return toggleAutopilot();
       if (pausedRef.current) return;
+      // Avtopilot ishlayotganda boshqa tugmalar (uzatma, ishora...) unga xalaqit bermaydi
+      if (coreRef.current?.autopilot && a !== "horn" && a !== "lights" && a !== "wipers") return;
       coreRef.current?.action(a);
     };
     const up = (e: KeyboardEvent) => {
@@ -425,7 +449,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", vis);
     };
-  }, [stage, cycleCamera, toggleFullscreen]);
+  }, [stage, cycleCamera, toggleFullscreen, toggleAutopilot]);
 
   // Imtihon davomida sahifani tasodifan yopishdan himoya
   useEffect(() => {
@@ -528,6 +552,11 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
         </div>
         <div className="absolute right-3 top-3 flex flex-col items-end gap-2">
           <div className="pointer-events-auto flex gap-1.5">
+            {autopilotAllowed && (
+              <HudButton label={botOn ? "Avtopilotni o'chirish (M)" : "Avtopilot (M)"} onClick={() => toggleAutopilot()} active={botOn}>
+                <Bot />
+              </HudButton>
+            )}
             <HudButton label="Kamera (C)" onClick={cycleCamera}>
               <Camera />
             </HudButton>
@@ -552,6 +581,11 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
           <Feed items={feed} />
         </div>
         <StopOverlay />
+        {autopilotAllowed && (
+          <div className="absolute bottom-3 right-3">
+            <AutopilotPanel transmission={s.transmission} />
+          </div>
+        )}
         {!touch && (
           <div className="absolute bottom-3 left-1/2 -translate-x-1/2">
             <Cluster transmission={s.transmission} />
@@ -639,9 +673,9 @@ function LabeledSlider({ label, value, onValueChange }: { label: string; value: 
   );
 }
 
-function HudButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+function HudButton({ label, onClick, children, active }: { label: string; onClick: () => void; children: React.ReactNode; active?: boolean }) {
   return (
-    <button type="button" onClick={onClick} title={label} aria-label={label} className="grid size-9 place-items-center rounded-xl border border-white/10 bg-[#080C14]/75 text-white/85 backdrop-blur-md transition-colors hover:bg-white/15 [&_svg]:size-4">
+    <button type="button" onClick={onClick} title={label} aria-label={label} aria-pressed={active} className={cn("grid size-9 place-items-center rounded-xl border backdrop-blur-md transition-colors [&_svg]:size-4", active ? "border-[#2563EB] bg-[#2563EB]/80 text-white hover:bg-[#2563EB]" : "border-white/10 bg-[#080C14]/75 text-white/85 hover:bg-white/15")}>
       {children}
     </button>
   );

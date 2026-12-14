@@ -410,6 +410,62 @@ mat("interior").setMetallicFactor(0);
 // Radiator panjara ortida qoladi: dvigatel teksturasi (fotosuratlar) o'rniga to'q metall
 for (const prim of need("radiator").mesh.listPrimitives()) prim.setMaterial(mat("Metal-dark"));
 
+// Yon oyna shishasi: korpusning orqaga qaragan tekis yuzasi (chetlaridagi egilgan qismlarsiz).
+// Ko'zgu tasviri (render-tekstura) runtime'da shu meshga beriladi — shakli aynan korpusnikidek bo'ladi.
+{
+  const buffer = root.listBuffers()[0];
+  for (const [side, K] of [["l", "L"], ["r", "R"]] as const) {
+    const p = need(`side-mirror-${side}`);
+    const pts: THREE.Vector3[] = [];
+    const nsum = new THREE.Vector3();
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    for (const prim of p.mesh.listPrimitives()) {
+      const pos = prim.getAttribute("POSITION")!;
+      const idx = prim.getIndices()!;
+      for (let t = 0; t < idx.getCount(); t += 3) {
+        [a, b, c].forEach((v, k) => v.fromArray(pos.getElement(idx.getScalar(t + k), [0, 0, 0])).applyMatrix4(p.world));
+        const n = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a));
+        const area = n.length() / 2;
+        n.normalize();
+        if (n.z > -0.85) continue;
+        pts.push(a.clone(), b.clone(), c.clone());
+        nsum.addScaledVector(n, area);
+      }
+    }
+    if (pts.length < 30) throw new Error(`Oyna shishasi sirti topilmadi (${side})`);
+    const n = nsum.normalize();
+    // Tekstura o'qlari: u — haydovchidan qaraganda chapdan o'ngga (PlaneGeometry bilan bir xil), v — yuqoriga.
+    // Eslatma: materialda tekstura yo'q, shuning uchun prune() UV'ni olib tashlaydi — runtime'da qayta hisoblanadi.
+    const xAxis = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), n).normalize();
+    const yAxis = new THREE.Vector3().crossVectors(n, xAxis).normalize();
+    const us = pts.map((q) => q.dot(xAxis));
+    const vs = pts.map((q) => q.dot(yAxis));
+    const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+    const position = new Float32Array(pts.length * 3);
+    const normal = new Float32Array(pts.length * 3);
+    const uv = new Float32Array(pts.length * 2);
+    pts.forEach((q, i) => {
+      // Korpus yuzasidan 2 mm oldinda (z-fighting bo'lmasin)
+      q.clone().addScaledVector(n, 0.002).toArray(position, i * 3);
+      n.toArray(normal, i * 3);
+      uv[i * 2] = (us[i] - u0) / (u1 - u0);
+      uv[i * 2 + 1] = (vs[i] - v0) / (v1 - v0);
+    });
+    const acc = (type: "VEC3" | "VEC2" | "SCALAR", arr: Float32Array | Uint32Array) => doc.createAccessor().setType(type).setArray(arr).setBuffer(buffer);
+    const glassMat = doc.createMaterial(`mirror_glass_${K}`).setBaseColorFactor([0.55, 0.6, 0.66, 1]).setMetallicFactor(1).setRoughnessFactor(0.12);
+    const prim = doc
+      .createPrimitive()
+      .setAttribute("POSITION", acc("VEC3", position))
+      .setAttribute("NORMAL", acc("VEC3", normal))
+      .setAttribute("TEXCOORD_0", acc("VEC2", uv))
+      .setIndices(acc("SCALAR", Uint32Array.from(pts.keys())))
+      .setMaterial(glassMat);
+    exterior.addChild(doc.createNode(`mirror_glass_${K}`).setMesh(doc.createMesh(`mirror_glass_${K}`).addPrimitive(prim)));
+  }
+}
+
 // Qolgan statik qismlar: salon materialidagilar — interior, boshqalari — exterior
 for (const [name, p] of parts) {
   if (usedMeshes.has(p.mesh) || DROP.test(name)) continue;

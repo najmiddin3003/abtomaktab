@@ -81,6 +81,8 @@ interface GlbInstance {
   glassFront: StdMat[];
   interior: StdMat[];
   lamp: (name: string) => StdMat[];
+  /** Yon oyna shishalari (modeldagi korpus shakli bo'yicha); eski modelda — null */
+  mirrorGlass: { left: THREE.Mesh | null; right: THREE.Mesh | null };
   /** Orqa burilish linzalarining asl rangi (miltillaganda sarg'ayadi) */
   lensColor: THREE.Color;
   materials: THREE.Material[];
@@ -107,6 +109,20 @@ function instantiate(src: THREE.Object3D, shadows: boolean): GlbInstance {
     mesh.receiveShadow = shadows;
   });
   const get = (n: string) => byName.get(n) ?? [];
+  const glassMesh = (n: string) => {
+    let found: THREE.Mesh | null = null;
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && (m.material as THREE.Material).name === n) {
+        found = m;
+        m.castShadow = false;
+        m.receiveShadow = false;
+      }
+    });
+    const mesh = found as THREE.Mesh | null;
+    if (mesh) mesh.geometry = mirrorUv(mesh.geometry);
+    return mesh;
+  };
   const node = (n: string) => root.getObjectByName(n) ?? null;
   const wheels = {} as GlbInstance["wheels"];
   for (const k of WHEELS) {
@@ -152,9 +168,75 @@ function instantiate(src: THREE.Object3D, shadows: boolean): GlbInstance {
     glassFront: get("glass_windshield"),
     interior: get("interior"),
     lamp: get,
+    mirrorGlass: { left: glassMesh("mirror_glass_L"), right: glassMesh("mirror_glass_R") },
     lensColor: get("lamp_signal_RL")[0]?.color.clone() ?? new THREE.Color("#3a0000"),
     materials: [...cache.values()],
   };
+}
+
+/**
+ * Yon oyna shishasi: korpus o'lchamiga mos, burchaklari yumaloq trapetsiya (tashqi tomoni balandroq va yumaloqroq).
+ * `outer` — tekislikning mahalliy x o'qida tashqi tomon belgisi (chap oyna −1, o'ng +1, chunki oyna orqaga qaragan).
+ * UV 0..1 oralig'ida — ko'zgu render-teksturasi butun shishaga to'g'ri tushadi.
+ */
+function sideMirrorGeometry(box: { min: number[]; max: number[] }, outer: 1 | -1) {
+  const w = (box.max[0] - box.min[0]) * 0.8;
+  const hOut = (box.max[1] - box.min[1]) * 0.8;
+  const hIn = hOut * 0.72;
+  const rOut = hOut * 0.42;
+  const rIn = hIn * 0.25;
+  const xo = (outer * w) / 2;
+  const xi = (-outer * w) / 2;
+  const s = new THREE.Shape();
+  // Ichki pastki burchakdan soat mili bo'yicha (outer belgisiga qarab yo'nalish o'zgaradi — shakl simmetrik)
+  s.moveTo(xi + outer * rIn, -hIn / 2);
+  s.lineTo(xo - outer * rOut, -hOut / 2);
+  s.quadraticCurveTo(xo, -hOut / 2, xo, -hOut / 2 + rOut);
+  s.lineTo(xo, hOut / 2 - rOut);
+  s.quadraticCurveTo(xo, hOut / 2, xo - outer * rOut, hOut / 2);
+  s.lineTo(xi + outer * rIn, hIn / 2);
+  s.quadraticCurveTo(xi, hIn / 2, xi, hIn / 2 - rIn);
+  s.lineTo(xi, -hIn / 2 + rIn);
+  s.quadraticCurveTo(xi, -hIn / 2, xi + outer * rIn, -hIn / 2);
+  // ShapeGeometry konturni soat miliga teskari tartibga keltiradi — yuz +z ga qaraydi (PlaneGeometry kabi)
+  const g = new THREE.ShapeGeometry(s, 10);
+  const pos = g.attributes.position;
+  const uv = g.attributes.uv;
+  for (let k = 0; k < pos.count; k++) uv.setXY(k, pos.getX(k) / w + 0.5, pos.getY(k) / hOut + 0.5);
+  uv.needsUpdate = true;
+  return g;
+}
+
+/**
+ * Oyna shishasi uchun UV: o'rtacha normalga perpendikulyar tekislikka proyeksiya, 0..1 oralig'ida.
+ * u — haydovchidan qaraganda chapdan o'ngga (PlaneGeometry bilan bir xil), v — yuqoriga.
+ */
+function mirrorUv(src: THREE.BufferGeometry) {
+  const g = src.clone();
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const pos = g.attributes.position;
+  const nrm = g.attributes.normal;
+  const n = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < nrm.count; i++) n.add(v.fromBufferAttribute(nrm, i));
+  n.normalize();
+  const xAxis = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), n).normalize();
+  const yAxis = new THREE.Vector3().crossVectors(n, xAxis).normalize();
+  const us: number[] = [];
+  const vs: number[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    us.push(v.dot(xAxis));
+    vs.push(v.dot(yAxis));
+  }
+  const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = (us[i] - u0) / Math.max(1e-6, u1 - u0);
+    uv[i * 2 + 1] = (vs[i] - v0) / Math.max(1e-6, v1 - v0);
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return g;
 }
 
 /** Kabina to'ldiruvchilari: GLB'da oyoq qismi (pol va old devor) yo'q — pastdan yer ko'rinmasin */
@@ -201,7 +283,14 @@ function GlbCar({ model, carRef, spec, quality, mirrorsActive, layoutRef, inside
   const fit = useMemo(() => glbFit(spec, meta), [spec, meta]);
   const shadows = quality !== "low";
   const car = useMemo(() => instantiate(model.scene, shadows), [model.scene, shadows]);
-  useEffect(() => () => car.materials.forEach((m) => m.dispose()), [car]);
+  useEffect(
+    () => () => {
+      car.materials.forEach((m) => m.dispose());
+      car.mirrorGlass.left?.geometry.dispose();
+      car.mirrorGlass.right?.geometry.dispose();
+    },
+    [car],
+  );
   useLayoutEffect(() => {
     car.paint.forEach((m) => m.color.set(spec.body.color));
   }, [car, spec.body.color]);
@@ -270,7 +359,23 @@ function GlbCar({ model, carRef, spec, quality, mirrorsActive, layoutRef, inside
     if (headLight.current) headLight.current.intensity = lv.beam;
   });
   const mirror = useMirrorRig(root, carRef, fit.layout, quality, mirrorsActive);
+  // Ko'zgu tasviri modeldagi oyna shishasiga (bo'lmasa — yumaloq tekislikka) chiziladi
+  const glassL = car.mirrorGlass.left;
+  const glassR = car.mirrorGlass.right;
+  useLayoutEffect(() => {
+    if (glassL) {
+      glassL.material = mirror.mats.left;
+      mirror.bind(0)(glassL);
+    }
+    if (glassR) {
+      glassR.material = mirror.mats.right;
+      mirror.bind(1)(glassR);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- bind har renderda yangi, lekin faqat ref yozadi
+  }, [glassL, glassR, mirror.mats]);
 
+  const mirrorGeo = useMemo(() => ({ left: sideMirrorGeometry(meta.mirrorL, -1), right: sideMirrorGeometry(meta.mirrorR, 1) }), [meta]);
+  useEffect(() => () => (mirrorGeo.left.dispose(), mirrorGeo.right.dispose()), [mirrorGeo]);
   const c = fit.cabin;
   const pedalAt: [number, number, number] = [c.eye.x, meta.seat.max[1] + 0.06, c.eye.z + 0.86];
   const consoleTop = meta.console.max[1] - 0.01;
@@ -287,11 +392,9 @@ function GlbCar({ model, carRef, spec, quality, mirrorsActive, layoutRef, inside
           <Handbrake carRef={carRef} mats={cabinMats} position={[0, consoleTop, c.eye.z + 0.18]} />
           <RearViewMirror position={c.rearMirror} mats={cabinMats} mirror={mirror.mats.rear} bind={mirror.bind(2)} />
           {/* Yon oynalar sirti — GLB korpusining orqa yuzida */}
-          {([["left", c.mirrorL], ["right", c.mirrorR]] as const).map(([k, p], i) => (
-            <mesh key={k} ref={mirror.bind(i)} position={p} rotation-y={Math.PI + (k === "left" ? -0.25 : 0.25)} material={mirror.mats[k]}>
-              <planeGeometry args={[0.18, 0.1]} />
-            </mesh>
-          ))}
+          {([["left", c.mirrorL, mirrorGeo.left, glassL], ["right", c.mirrorR, mirrorGeo.right, glassR]] as const).map(([k, p, g, glass], i) =>
+            glass ? null : <mesh key={k} ref={mirror.bind(i)} position={p} rotation-y={Math.PI + (k === "left" ? -0.25 : 0.25)} material={mirror.mats[k]} geometry={g} />,
+          )}
         </group>
         <group ref={unsway}>
           {WHEELS.map((k) => (

@@ -18,10 +18,12 @@ export interface InputState {
   touchSteer: number | null;
   touchThrottle: number | null;
   touchBrake: number | null;
+  /** Mufta (avtopilot): null — klaviatura */
+  touchClutch: number | null;
 }
 
 export function createInput(): InputState {
-  return { throttleKey: false, brakeKey: false, leftKey: false, rightKey: false, clutchKey: false, steerHand: 0, throttle: 0, brake: 0, steer: 0, clutch: 0, touchSteer: null, touchThrottle: null, touchBrake: null };
+  return { throttleKey: false, brakeKey: false, leftKey: false, rightKey: false, clutchKey: false, steerHand: 0, throttle: 0, brake: 0, steer: 0, clutch: 0, touchSteer: null, touchThrottle: null, touchBrake: null, touchClutch: null };
 }
 
 const approach = (v: number, target: number, rate: number, dt: number) => (v < target ? Math.min(target, v + rate * dt) : Math.max(target, v - rate * dt));
@@ -47,7 +49,7 @@ export function updateInput(s: InputState, dt: number, speed = 0) {
     s.steer += (s.steerHand - s.steer) * (1 - Math.exp(-dt / 0.1));
   }
   // Mufta: bosish tez, qo'yib yuborish sekinroq (0.7 s) — silliq qo'zg'alish uchun
-  s.clutch = approach(s.clutch, s.clutchKey ? 1 : 0, s.clutchKey ? 6 : 1.4, dt);
+  s.clutch = s.touchClutch ?? approach(s.clutch, s.clutchKey ? 1 : 0, s.clutchKey ? 6 : 1.4, dt);
 }
 
 export type ActionKey =
@@ -72,7 +74,8 @@ export type ActionKey =
   | "gear4"
   | "gear5"
   | "pause"
-  | "fullscreen";
+  | "fullscreen"
+  | "autopilot";
 
 export const KEYMAP: Record<string, ActionKey> = {
   KeyI: "ignition",
@@ -98,6 +101,7 @@ export const KEYMAP: Record<string, ActionKey> = {
   Digit5: "gear5",
   Escape: "pause",
   F11: "fullscreen",
+  KeyM: "autopilot",
 };
 
 export const CONTROLS_HELP: [string, string][] = [
@@ -114,5 +118,6 @@ export const CONTROLS_HELP: [string, string][] = [
   ["1–5, Shift", "MT: uzatmalar, mufta"],
   ["L / V / H", "Faralar / tozalagich / signal"],
   ["C", "Kamera"],
+  ["M", "Avtopilot (o'quv rejimida)"],
   ["Esc", "Pauza"],
 ];

@@ -39,7 +39,7 @@ describe("Avtomobil GLB modeli", () => {
       expect(nodes).toContain(`wheel_${k}_spin`);
     }
     const mats = new Set(json.materials.map((m) => m.name));
-    for (const m of ["paint", "glass_tinted", "glass_windshield", "interior", "lamp_head", "lamp_signal_L", "lamp_signal_R", "lamp_signal_RL", "lamp_signal_RR", "lamp_tail", "lamp_reverse"]) expect(mats).toContain(m);
+    for (const m of ["paint", "glass_tinted", "glass_windshield", "interior", "lamp_head", "lamp_signal_L", "lamp_signal_R", "lamp_signal_RL", "lamp_signal_RR", "lamp_tail", "lamp_reverse", "mirror_glass_L", "mirror_glass_R"]) expect(mats).toContain(m);
   });
 
   it("logotip/nishon qismlari yo'q", () => {
