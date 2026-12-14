@@ -9,6 +9,7 @@ import { HShifter } from "@/features/simulator/ui/h-shifter";
 import { gearRanges, RPM_BAND, type LeverGear } from "@/features/simulator/gearbox";
 import { VEHICLE_IDS, VEHICLES, DEFAULT_VEHICLE, type VehicleId } from "@/features/simulator/vehicles";
 import { DRILLS, GearDrill, type DrillId } from "./gearbox-drill";
+import { Dial, PedalGraphic, RoadView } from "./cluster-widgets";
 
 type PedalKey = "clutch" | "brake" | "gas";
 
@@ -85,7 +86,6 @@ export function GearboxTrainer() {
   const car = drill.car;
   const spec = drill.spec;
   const ranges = useMemo(() => gearRanges(spec), [spec]);
-  const rpmPct = Math.min(1, car.rpm / 6500);
   const mistakes = drill.mistakes;
   const focus = new Set(drill.done ? [] : hint.focus);
   const pattern = drillId === "pattern";
@@ -165,52 +165,44 @@ export function GearboxTrainer() {
       </div>
 
       <div className="space-y-5">
-        <Card className="overflow-hidden bg-[#080C14] p-5 text-[#F8FAFC]">
-          {/* Priborlar */}
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="text-5xl font-extrabold tabular-nums leading-none">{Math.round(drill.kmh)}</div>
-              <div className="text-[11px] uppercase tracking-wider text-white/50">km/soat</div>
-            </div>
-            <div className="min-w-48 flex-1">
-              <div className="flex justify-between text-[11px] text-white/60">
-                <span>ayl/daq</span>
-                <span className="font-mono tabular-nums">{Math.round(car.rpm)}</span>
+        <Card className="overflow-hidden border-[#1f2937] bg-[#080C14] p-0 text-[#F8FAFC]">
+          {/* Old oyna orqali yo'l */}
+          <RoadView odometer={car.odometer} />
+          {/* Priborlar paneli */}
+          <div className="relative bg-gradient-to-b from-[#0d1118] to-[#05070b] px-4 pb-3 pt-3">
+            <div className="flex items-center justify-center gap-2 sm:gap-6">
+              <Dial value={drill.kmh} max={160} major={20} minor={10} label="Spidometr" unit="km/soat" size={176} testId="dial-speed" />
+              <div className="flex flex-col items-center gap-2">
+                <div className="rounded-lg border border-[#1e293b] bg-black px-3 py-1.5 text-center font-mono shadow-[inset_0_0_12px_rgba(34,197,94,0.15)]">
+                  <div className="text-[9px] uppercase tracking-widest text-[#4ADE80]/70">uzatma</div>
+                  <div className="text-4xl font-extrabold leading-none text-[#4ADE80]" data-testid="gearbox-gear">
+                    {drill.gear}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 text-[10px] text-white/60">
+                  <Power className={cn("size-3", car.engineOn ? "text-[#22C55E]" : "text-[#EF4444]")} /> {pattern ? "dvigatel o'chiq" : car.engineOn ? "dvigatel" : "o'chdi (I)"}
+                </div>
+                <div className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", car.rpm > RPM_BAND.red ? "bg-[#EF4444]/25 text-[#FCA5A5]" : car.rpm > RPM_BAND.high ? "bg-[#F59E0B]/20 text-[#FCD34D]" : car.rpm >= RPM_BAND.low ? "bg-[#22C55E]/15 text-[#86EFAC]" : "bg-white/5 text-white/40")}>
+                  {car.rpm > RPM_BAND.red ? "qizil zona!" : car.rpm > RPM_BAND.high ? "yuqori aylanish" : car.rpm >= RPM_BAND.low ? "me'yorda" : car.engineOn ? "past aylanish" : "—"}
+                </div>
               </div>
-              <div className="relative mt-1 h-3 overflow-hidden rounded-full bg-white/10">
-                <div className="absolute inset-y-0 bg-[#22C55E]/25" style={{ left: `${(RPM_BAND.low / 6500) * 100}%`, width: `${((RPM_BAND.high - RPM_BAND.low) / 6500) * 100}%` }} title="Tavsiya etilgan oraliq" />
-                <div className="absolute inset-y-0 right-0 bg-[#EF4444]/30" style={{ left: `${(RPM_BAND.red / 6500) * 100}%` }} />
-                <div className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-75" style={{ width: `${rpmPct * 100}%`, background: car.rpm > RPM_BAND.red ? "#EF4444" : car.rpm > RPM_BAND.high ? "#F59E0B" : "#60A5FA" }} />
-              </div>
-              <div className="mt-1 flex justify-between text-[10px] text-white/40">
-                <span>0</span>
-                <span>{RPM_BAND.low}</span>
-                <span>{RPM_BAND.high}</span>
-                <span>{RPM_BAND.red}</span>
-              </div>
-            </div>
-            <div className="flex flex-col items-center">
-              <div className="grid h-12 min-w-12 place-items-center rounded-xl bg-white/10 px-2 text-3xl font-extrabold" data-testid="gearbox-gear">
-                {drill.gear}
-              </div>
-              <div className="mt-1 flex items-center gap-1 text-[10px] text-white/50">
-                <Power className={cn("size-3", car.engineOn ? "text-[#22C55E]" : "text-[#EF4444]")} /> {pattern ? "dvigatel o'chiq" : car.engineOn ? "dvigatel" : "o'chdi (I)"}
-              </div>
+              <Dial value={car.rpm} max={7000} major={1000} minor={500} redFrom={RPM_BAND.red} scale={0.001} label="Taxometr" unit="×1000 ayl/daq" size={176} testId="dial-rpm" />
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-end justify-center gap-6">
-            <div className={cn("rounded-2xl p-1 transition-shadow", focus.has("lever") && "ring-2 ring-[#F59E0B]")}>
+          {/* Pastki qism: konsol (dastak) va pedallar */}
+          <div className="flex flex-wrap items-end justify-center gap-6 border-t border-white/5 bg-[radial-gradient(ellipse_at_top,#1a1d24,#07080b)] px-4 pb-4 pt-5">
+            <div className={cn("rounded-[22px] p-1 transition-shadow", focus.has("lever") && "ring-2 ring-[#F59E0B]")}>
               <HShifter gear={drill.gear} onShift={onShift} size={230} target={drill.target} keyboard disabled={drill.done} />
             </div>
-            <div className="flex items-end gap-3">
+            <div className="flex items-end gap-2 rounded-2xl bg-[#0b0c10] p-2 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)]">
               {(
                 [
-                  ["clutch", "Mufta", "Shift", drill.input.clutch, "#60A5FA"],
-                  ["brake", "Tormoz", "S", drill.input.brake, "#EF4444"],
-                  ["gas", "Gaz", "W", drill.input.throttle, "#22C55E"],
+                  ["clutch", "Mufta", "Shift", drill.input.clutch],
+                  ["brake", "Tormoz", "S", drill.input.brake],
+                  ["gas", "Gaz", "W", drill.input.throttle],
                 ] as const
-              ).map(([k, label, key, value, color]) => (
+              ).map(([k, label, key, value]) => (
                 <button
                   key={k}
                   type="button"
@@ -223,25 +215,26 @@ export function GearboxTrainer() {
                   onPointerUp={() => setPedal(k, false)}
                   onPointerCancel={() => setPedal(k, false)}
                   onContextMenu={(e) => e.preventDefault()}
-                  className={cn("flex touch-none select-none flex-col items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2 pb-2 pt-2 transition-shadow", focus.has(k) && "ring-2 ring-[#F59E0B]", k === "clutch" && "h-40", k !== "clutch" && "h-36")}
+                  className={cn("flex h-48 w-[68px] touch-none select-none flex-col items-center rounded-xl pb-1.5 transition-shadow", focus.has(k) && "ring-2 ring-[#F59E0B]")}
                 >
-                  <div className="relative w-9 flex-1 overflow-hidden rounded-md bg-white/10">
-                    <div className="absolute inset-x-0 bottom-0 rounded-md" style={{ height: `${Math.round(value * 100)}%`, background: color }} />
+                  <div className="min-h-0 w-full flex-1">
+                    <PedalGraphic kind={k} value={value} />
                   </div>
                   <span className="text-xs font-semibold">{label}</span>
+                  <span className="font-mono text-[10px] tabular-nums text-white/50">{Math.round(value * 100)}%</span>
                   <Kbd>{key}</Kbd>
                 </button>
               ))}
             </div>
           </div>
           {!car.engineOn && !pattern && (
-            <div className="mt-4 text-center">
+            <div className="pb-3 text-center">
               <Button size="sm" onClick={() => drill.restartEngine()}>
                 <Power /> Dvigatelni yurgizish (I)
               </Button>
             </div>
           )}
-          <p className="mt-4 text-center text-xs text-white/50">
+          <p className="px-4 pb-4 text-center text-xs text-white/50">
             Dastak: sichqoncha/barmoq bilan suring yoki strelkalar (← → neytral bo&apos;ylab, ↑ ↓ uzatmaga). Pedallar: tugmalarni bosib turing yoki <Kbd>Shift</Kbd> <Kbd>S</Kbd> <Kbd>W</Kbd>.
           </p>
         </Card>

@@ -609,7 +609,7 @@ export function Simulator({ mode, exerciseCode, fullExamId, backHref }: { mode: 
             <HShifter gear={leverGear} onShift={shiftByLever} size={112} disabled={botOn || paused} label="Uzatmalar dastagi (simulyator)" />
           </div>
         )}
-        {!touch && camera === "first" && <p className={cn("absolute left-3 max-w-56 text-[11px] leading-snug text-white/50", s.transmission === "MT" ? "bottom-[142px]" : "bottom-3")}>Atrofga qarash: sichqonchani bosib suring. Yaqinlashtirish: g&apos;ildirakni aylantiring. Qayta tiklash: ikki marta bosing.</p>}
+        {!touch && camera === "first" && <p className={cn("absolute left-3 max-w-56 text-[11px] leading-snug text-white/50", s.transmission === "MT" ? "bottom-[160px]" : "bottom-3")}>Atrofga qarash: sichqonchani bosib suring. Yaqinlashtirish: g&apos;ildirakni aylantiring. Qayta tiklash: ikki marta bosing.</p>}
       </div>
       {touch && stage === "running" && <TouchControls coreRef={coreRef} transmission={s.transmission} onCamera={cycleCamera} onPause={() => setPaused(true)} />}
       {touch && (
