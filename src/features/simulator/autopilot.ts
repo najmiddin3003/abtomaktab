@@ -50,7 +50,7 @@ export class Autopilot {
     | { kind: "follow"; pts: PathPt[]; reverse: boolean; v: number; i: number; stopAtEnd: boolean }
     /** Doimiy egrilik bilan harakat (k = 1/R, + — chapga): manyovrlar uchun */
     | { kind: "arc"; k: number; reverse: boolean; v: number } = { kind: "hold" };
-  private mt = { shiftT: 0, target: 1 as number, sinceShift: 10 };
+  private mt = { shiftT: 0, target: 1 as number, sinceShift: 10, stoppedFor: 0 };
   private restartT = 0;
   private started = false;
   private stopReason = "";
@@ -613,14 +613,31 @@ export class Autopilot {
     // To'xtash: sekinlashganda mufta bosiladi
     if (vT < 0.05) {
       i.touchThrottle = 0;
+      this.mt.stoppedFor = v < 0.05 ? this.mt.stoppedFor + dt : 0;
+      const m = c.engine.currentModule();
+      // Kutish (piyoda, svetofor, poyezd...): N ga o'tib, mufta qo'yib yuboriladi, oyoq tormozi bosib turiladi —
+      // muftani uzoq bosib turish ajratish podshipnigini yeyadi. Estakada va manyovrlarda — uzatmada qoladi.
+      const longWait = this.mode.kind === "drive" && m?.cfg.type !== "HILL" && m?.cfg.type !== "FINISH" && this.mt.stoppedFor > 1.2;
+      if (longWait && v < 0.05) {
+        if (gear !== "N") {
+          i.touchClutch = 1;
+          if (clutchNow > 0.95) c.action("gearN");
+          this.detail = "Kutish: mufta bosilgan holda N (neytral) yoqiladi";
+        } else {
+          setClutch(0, 1.5);
+          this.detail = "Kutish: N, mufta qo'yilgan, oyoq tormozi bosib turiladi";
+        }
+        return;
+      }
       if (v < idleV * 1.25 || !ratio) i.touchClutch = Math.max(clutchNow, Math.min(1, clutchNow + dt * 6));
       else setClutch(0);
-      if (v < 0.05 && !reverse && gear !== 1 && gear !== "R") {
+      if (v < 0.05 && !reverse && typeof gear === "number" && gear > 1) {
         i.touchClutch = 1;
         if (clutchNow > 0.95) c.action("gear1");
       }
       return;
     }
+    this.mt.stoppedFor = 0;
     // Kerakli uzatma (to'xtab turganda yoki juda sekinda almashtiriladi)
     if (reverse ? gear !== "R" : gear === "R" || typeof gear !== "number" || (gear > 1 && v < 0.6)) {
       i.touchThrottle = 0;

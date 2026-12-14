@@ -39,7 +39,7 @@ B toifali haydovchilik guvohnomasi imtihoniga tayyorlanish uchun **mustaqil o'qu
 - **O'quv avtopiloti (bot)** — `M` tugmasi yoki HUD'dagi tugma bilan yoqiladi (faqat erkin mashg'ulot va alohida mashqda; imtihonda yo'q). Bot butun marshrutni o'zi haydaydi va har bir harakatini izohlaydi: ekranda rul burchagi, gaz/tormoz/mufta pedallari, uzatma va ishoralar ko'rinadi.
   - ishga tushirish tartibi (eshik, kamar, tormoz/mufta + dvigatel, uzatma, chap ishora, qo'l tormozi)
   - piyodaga yo'l berish, estakadada to'xtash va orqaga ketmasdan qo'zg'alish (mexanikada qo'l tormozi usuli), tor yo'lakda 90° burilish, svetofor, ilon izi, parallel to'xtash (orqaga kirish va chiqish), temir yo'l, tezlanish, favqulodda tormoz, qayrilib olish, finish
-  - mexanikada: mufta bilan qo'zg'alish, sekin yurishda muftani sirpantirish, aylanishlar bo'yicha uzatma almashtirish
+  - mexanikada: mufta bilan qo'zg'alish, sekin yurishda muftani sirpantirish, aylanishlar bo'yicha uzatma almashtirish; kutishda (piyoda, svetofor, poyezd) N ga o'tib, muftani qo'yib, oyoq tormozida turadi
   - pedal yoki rul tugmasini bossangiz, boshqaruv darhol sizga o'tadi; avtopilot ishlatilgan urinish natijada belgilanadi va "o'tdi" hisoblanmaydi
 
   Unit testlar botni 3 avtomobil × 2 uzatma qutisida butun marshrutdan o'tkazadi: 12/12 mashq, 0 jarima ball, chiziq bosilmaydi, konuslargacha ≥ 20 sm (`tests/unit/autopilot.test.ts`).
